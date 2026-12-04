@@ -1,19 +1,69 @@
+config KORZ_EPD_FAST
+	bool "e-paper: fast SSD1681 driver (one-frame partial updates, replaces the stock ssd16xx driver)"
+	depends on DISPLAY && DT_HAS_SOLOMON_SSD1681_ENABLED && !SSD16XX
+	select MIPI_DBI
+	help
+	  Needs CONFIG_SSD16XX=n (the stock driver would claim the same devicetree node). Updates only
+	  the pixels that changed, in one frame of drive instead of the factory ~17, keeps the panel
+	  supply on between updates, and cleans up when the screen has been quiet. The periodic clean
+	  of KORZ_EPD_REFRESH is not used with it.
+
+if KORZ_EPD_FAST
+
+config KORZ_EPD_FAST_BLACK_PULSES
+	int "Drive passes toward black (more = darker, more wear)"
+	default 8
+	range 1 40
+
+config KORZ_EPD_FAST_WHITE_PULSES
+	int "Drive passes toward white"
+	default 8
+	range 1 40
+
+config KORZ_EPD_FAST_POLISH_PULSES
+	int "Extra passes over the changed area when the screen has been quiet (0 = none)"
+	default 6
+	range 0 40
+
+config KORZ_EPD_FAST_POLISH_DELAY_MS
+	int "Quiet time before the extra passes and the panel power-off (ms)"
+	default 400
+	range 50 10000
+
+config KORZ_EPD_FAST_FRAME_RATE
+	int "Waveform frame rate code (0..7, higher = faster frames, as the controller's table)"
+	default 2
+	range 0 7
+
+config KORZ_EPD_FAST_BORDER
+	hex "Border waveform for fast updates (0x80 = keep the border still)"
+	default 0x80
+	range 0 0xFF
+
+config KORZ_EPD_FAST_FLASH_AFTER
+	int "Full flashing refresh after this many fast updates (0 = never)"
+	default 60
+	range 0 100000
+
+endif # KORZ_EPD_FAST
+
 config KORZ_EPD_REFRESH
 	bool "e-paper: partial updates plus a periodic full refresh against ghosting"
 	default y
-	depends on ZMK_DISPLAY && DT_HAS_SOLOMON_SSD1681_ENABLED
+	depends on ZMK_DISPLAY && DT_HAS_SOLOMON_SSD1681_ENABLED && !KORZ_EPD_FAST
 
-if KORZ_EPD_REFRESH
 
 config KORZ_EPD_FULL_IDLE_S
-	int "Full refresh after this many seconds without changes"
+	int "(KORZ_EPD_REFRESH) full refresh after this many seconds without changes"
 	default 20
 	range 1 3600
 
 config KORZ_EPD_FULL_AFTER_CHANGES
-	int "Full refresh after this many changes in a row (0 = only when idle)"
+	int "(KORZ_EPD_REFRESH) full refresh after this many changes in a row (0 = only when idle)"
 	default 12
 	range 0 1000
+
+if KORZ_EPD_REFRESH
 
 config KORZ_EPD_CLEAN_LOCAL
 	bool "Clean only the area that changed (custom status screen) instead of the whole panel"
@@ -48,12 +98,5 @@ config KORZ_EPD_SIDES_POLL_MS
 	default 500
 	range 100 5000
 	depends on KORZ_EPD_SIDES
-
-config KORZ_EPD_CALC
-	bool "Calculator panel (korz-calc): replaces the layer sphere while calculator mode is on"
-	default y
-	depends on KORZ_CALC
-	select LV_FONT_MONTSERRAT_14
-	select LV_FONT_MONTSERRAT_28
 
 endif # KORZ_EPD_SCREEN

@@ -2,8 +2,7 @@
  * korz-epaper: status screen for the e-paper.
  *
  *   top row   : output (USB / Bluetooth state), profile (USB or BLE 1..5), battery
- *   middle    : the layers engraved on a sphere, with the volume arc around it (korz-media);
- *               while calculator mode is on (korz-calc) the calculator panel instead
+ *   middle    : the layers engraved on a sphere, with the volume arc around it (korz-media)
  *   bottom    : the two keyboard halves, with keys when connected, dotted when not (dongle)
  *
  * The top-row widgets come from HellTM's custom widgets (MIT), ported to the LVGL 9 API.
@@ -12,7 +11,6 @@
  * Use with CONFIG_ZMK_DISPLAY_STATUS_SCREEN_CUSTOM=y.
  */
 #include <zephyr/kernel.h>
-#include <string.h>
 #include <zephyr/logging/log.h>
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
@@ -36,9 +34,6 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #if IS_ENABLED(CONFIG_KORZ_MEDIA_VOLUME)
 #include <korz/media.h>
 #endif
-#if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
-#include <korz/calc.h>
-#endif
 
 #include "epd_icons.h"
 #include "epd_layout.h"
@@ -54,10 +49,6 @@ static lv_obj_t *layer_obj;
 static lv_obj_t *arc_obj;
 static lv_obj_t *half_l_obj;
 static lv_obj_t *half_r_obj;
-#if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
-static lv_obj_t *calc_obj;
-static lv_obj_t *calc_expr, *calc_value, *calc_mem, *calc_cal, *calc_pass;
-#endif
 
 /* only touch LVGL when the picture changes: a changed picture is a panel refresh */
 static void show(lv_obj_t *obj, const lv_image_dsc_t *img)
@@ -360,120 +351,6 @@ static void sides_poll_fn(struct k_work *work)
 }
 #endif
 
-#if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
-/* ---- calculator panel: replaces the sphere and the volume arc while calculator mode is on ---- */
-
-static void set_hidden(lv_obj_t *obj, bool hidden)
-{
-	if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) != hidden) {
-		if (hidden) {
-			lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
-		} else {
-			lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
-		}
-	}
-}
-
-/* only a text that really changes redraws (and refreshes the panel) */
-static bool set_text(lv_obj_t *label, const char *text)
-{
-	if (strcmp(lv_label_get_text(label), text) == 0) {
-		return false;
-	}
-	lv_label_set_text(label, text);
-	return true;
-}
-
-static void calc_update(struct korz_calc_view v)
-{
-	bool was_active = !lv_obj_has_flag(calc_obj, LV_OBJ_FLAG_HIDDEN);
-	bool changed = v.active != was_active;
-	char line[24];
-
-	if (v.active) {
-		changed |= set_text(calc_expr, v.expr);
-		changed |= set_text(calc_value, v.value);
-		snprintf(line, sizeof(line), "M %s", v.has_mem ? v.mem : "-");
-		changed |= set_text(calc_mem, line);
-		snprintf(line, sizeof(line), "C %s", v.has_cal ? v.cal : "-");
-		changed |= set_text(calc_cal, line);
-		changed |= set_text(calc_pass, v.pass ? "PASS" : "");
-	}
-	if (!changed) {
-		return;
-	}
-	epd_refresh_touch(calc_obj);
-	set_hidden(calc_obj, !v.active);
-	set_hidden(layer_obj, v.active);
-	set_hidden(arc_obj, v.active);
-	epd_refresh_touch(calc_obj);
-	epd_refresh_note();
-}
-
-static struct korz_calc_view calc_get_state(const zmk_event_t *eh)
-{
-	struct korz_calc_view v;
-
-	korz_calc_get_view(&v);
-	return v;
-}
-
-ZMK_DISPLAY_WIDGET_LISTENER(epd_widget_calc, struct korz_calc_view, calc_update, calc_get_state)
-ZMK_SUBSCRIPTION(epd_widget_calc, korz_calc_changed);
-
-static lv_obj_t *calc_label(lv_obj_t *parent, const lv_font_t *font, lv_text_align_t align,
-			    int32_t x, int32_t y, int32_t w)
-{
-	lv_obj_t *l = lv_label_create(parent);
-
-	lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_CLIP);
-	lv_label_set_text(l, "");
-	lv_obj_set_style_text_font(l, font, LV_PART_MAIN);
-	lv_obj_set_style_text_color(l, lv_color_black(), LV_PART_MAIN);
-	lv_obj_set_style_text_align(l, align, LV_PART_MAIN);
-	lv_obj_set_width(l, w);
-	lv_obj_set_pos(l, x, y);
-	return l;
-}
-
-/* expression on top, the number big, then M (memory) and C (last caliper reading) */
-static void calc_create(lv_obj_t *screen)
-{
-	const int32_t in = EPD_CALC_W - 16; /* inner width */
-
-	calc_obj = lv_obj_create(screen);
-	lv_obj_remove_flag(calc_obj, LV_OBJ_FLAG_SCROLLABLE);
-	lv_obj_set_pos(calc_obj, EPD_CALC_X, EPD_CALC_Y);
-	lv_obj_set_size(calc_obj, EPD_CALC_W, EPD_CALC_H);
-	lv_obj_set_style_bg_color(calc_obj, lv_color_white(), LV_PART_MAIN);
-	lv_obj_set_style_bg_opa(calc_obj, LV_OPA_COVER, LV_PART_MAIN);
-	lv_obj_set_style_border_color(calc_obj, lv_color_black(), LV_PART_MAIN);
-	lv_obj_set_style_border_width(calc_obj, 2, LV_PART_MAIN);
-	lv_obj_set_style_radius(calc_obj, 8, LV_PART_MAIN);
-	lv_obj_set_style_pad_all(calc_obj, 0, LV_PART_MAIN);
-
-	calc_expr = calc_label(calc_obj, &lv_font_montserrat_14, LV_TEXT_ALIGN_RIGHT, 6, 4, in);
-	calc_value = calc_label(calc_obj, &lv_font_montserrat_28, LV_TEXT_ALIGN_RIGHT, 6, 22, in);
-
-	lv_obj_t *rule = lv_obj_create(calc_obj); /* a line between the number and the memories */
-
-	lv_obj_remove_flag(rule, LV_OBJ_FLAG_SCROLLABLE);
-	lv_obj_set_pos(rule, 6, 60);
-	lv_obj_set_size(rule, in, 2);
-	lv_obj_set_style_bg_color(rule, lv_color_black(), LV_PART_MAIN);
-	lv_obj_set_style_bg_opa(rule, LV_OPA_COVER, LV_PART_MAIN);
-	lv_obj_set_style_border_width(rule, 0, LV_PART_MAIN);
-	lv_obj_set_style_radius(rule, 0, LV_PART_MAIN);
-
-	calc_mem = calc_label(calc_obj, &lv_font_montserrat_14, LV_TEXT_ALIGN_LEFT, 6, 66, in / 2);
-	calc_cal = calc_label(calc_obj, &lv_font_montserrat_14, LV_TEXT_ALIGN_RIGHT, 6 + in / 2, 66,
-			      in / 2);
-	calc_pass = calc_label(calc_obj, &lv_font_montserrat_14, LV_TEXT_ALIGN_CENTER, 6, 85, in);
-
-	lv_obj_add_flag(calc_obj, LV_OBJ_FLAG_HIDDEN);
-}
-#endif
-
 /* ---- the screen (200 x 200) ---- */
 
 lv_obj_t *zmk_display_status_screen(void)
@@ -491,9 +368,6 @@ lv_obj_t *zmk_display_status_screen(void)
 	arc_obj = lv_image_create(screen); /* after the sphere: drawn over it, white is see-through */
 	half_l_obj = lv_image_create(screen);
 	half_r_obj = lv_image_create(screen);
-#if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
-	calc_create(screen); /* last: drawn over the sphere when shown */
-#endif
 
 	/* the pictures first (the sizes are needed to place them), then the places */
 	epd_widget_output_init();
@@ -522,8 +396,5 @@ lv_obj_t *zmk_display_status_screen(void)
 	lv_obj_align(half_l_obj, LV_ALIGN_TOP_LEFT, EPD_HALF_MARGIN_X, EPD_HALF_Y);
 	lv_obj_align(half_r_obj, LV_ALIGN_TOP_RIGHT, -EPD_HALF_MARGIN_X, EPD_HALF_Y);
 
-#if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
-	epd_widget_calc_init();
-#endif
 	return screen;
 }

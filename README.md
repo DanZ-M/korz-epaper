@@ -43,6 +43,40 @@ sphere is drawn by `tools/sphere.py` (preview: `docs/layer-sphere.png`): row ord
 dither at the rim are constants at its top. The layer order is the one of the keymap: 0 BASE, 1 NUMB,
 2 MOUSE, 3 FUNC.
 
+## Fast driver (CONFIG_KORZ_EPD_FAST)
+
+An opt-in replacement for Zephyr's stock ssd16xx driver, for the SSD1681 only. Same devicetree node,
+so the overlay stays as it is.
+
+```
+CONFIG_SSD16XX=n
+CONFIG_KORZ_EPD_FAST=y
+```
+
+What it does differently:
+
+- Updates only the pixels that changed, with a waveform of **one frame** instead of the factory's
+  ~17, one scan per drive pass (default 8 black + 8 white passes).
+- Two planes carry an instruction per pixel (hold / to black / to white), so unchanged pixels get no
+  voltage at all.
+- Keeps the panel supply on between scans and sends only the changed box over SPI.
+- When the screen has been quiet (default 400 ms) it drives the changed box a few extra passes
+  ("polish") and powers the panel supply off. Any new write interrupts it.
+- A normal flashing full refresh at boot and after `KORZ_EPD_FAST_FLASH_AFTER` fast updates.
+- Any SPI/BUSY error makes the next update a full refresh.
+
+Tunables: `KORZ_EPD_FAST_BLACK_PULSES`, `_WHITE_PULSES`, `_POLISH_PULSES`, `_POLISH_DELAY_MS`,
+`_FRAME_RATE`, `_BORDER`, `_FLASH_AFTER`. Raising `mipi-max-frequency` in the overlay from 1 MHz to
+about 4 MHz shortens the transfers (the controller accepts up to 20 MHz for writes).
+`KORZ_EPD_REFRESH` is switched off by it (its clean-up is replaced by the polish pass).
+
+The log (`LOG_INF`) prints one line per update: pixels, box, scans, bytes, milliseconds.
+
+Safety and limits: only the volatile commands are sent (never the OTP programming ones), but custom
+waveforms are outside the maker's specification: watch for image retention and keep the pulse counts
+moderate. The core (`src/epd_fast_core.c`) is tested on the host against a model of the controller:
+`sh tests/host/run.sh`.
+
 ## Notes
 
 - Widgets only call `lv_image_set_src` when the picture really changes (a change is a panel refresh).
