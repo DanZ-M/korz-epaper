@@ -20,3 +20,9 @@
 /* the two halves of the keyboard, along the bottom corners */
 #define EPD_HALF_MARGIN_X 6
 #define EPD_HALF_Y 157
+
+/* calculator panel (korz-calc): covers the middle, between the top row and the halves */
+#define EPD_CALC_X 4
+#define EPD_CALC_Y 48
+#define EPD_CALC_W 192
+#define EPD_CALC_H 106
