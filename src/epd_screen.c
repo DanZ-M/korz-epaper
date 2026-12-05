@@ -55,6 +55,8 @@ static lv_obj_t *arc_obj;
 static lv_obj_t *half_l_obj;
 static lv_obj_t *half_r_obj;
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
+LV_FONT_DECLARE(epd_font_calc_big);   /* 1-bit, " -.0123456789Eor" only */
+LV_FONT_DECLARE(epd_font_calc_small); /* 1-bit, " %*+-./0123456789=ACEMPSor" only */
 static lv_obj_t *calc_obj;
 static lv_obj_t *calc_expr, *calc_value, *calc_mem, *calc_cal, *calc_pass;
 #endif
@@ -452,8 +454,8 @@ static void calc_create(lv_obj_t *screen)
 	lv_obj_set_style_radius(calc_obj, 8, LV_PART_MAIN);
 	lv_obj_set_style_pad_all(calc_obj, 0, LV_PART_MAIN);
 
-	calc_expr = calc_label(calc_obj, &lv_font_montserrat_14, LV_TEXT_ALIGN_RIGHT, 6, 4, in);
-	calc_value = calc_label(calc_obj, &lv_font_montserrat_28, LV_TEXT_ALIGN_RIGHT, 6, 22, in);
+	calc_expr = calc_label(calc_obj, &epd_font_calc_small, LV_TEXT_ALIGN_RIGHT, 6, 4, in);
+	calc_value = calc_label(calc_obj, &epd_font_calc_big, LV_TEXT_ALIGN_RIGHT, 6, 28, in);
 
 	lv_obj_t *rule = lv_obj_create(calc_obj); /* a line between the number and the memories */
 
@@ -465,10 +467,10 @@ static void calc_create(lv_obj_t *screen)
 	lv_obj_set_style_border_width(rule, 0, LV_PART_MAIN);
 	lv_obj_set_style_radius(rule, 0, LV_PART_MAIN);
 
-	calc_mem = calc_label(calc_obj, &lv_font_montserrat_14, LV_TEXT_ALIGN_LEFT, 6, 66, in / 2);
-	calc_cal = calc_label(calc_obj, &lv_font_montserrat_14, LV_TEXT_ALIGN_RIGHT, 6 + in / 2, 66,
+	calc_mem = calc_label(calc_obj, &epd_font_calc_small, LV_TEXT_ALIGN_LEFT, 6, 66, in / 2);
+	calc_cal = calc_label(calc_obj, &epd_font_calc_small, LV_TEXT_ALIGN_RIGHT, 6 + in / 2, 66,
 			      in / 2);
-	calc_pass = calc_label(calc_obj, &lv_font_montserrat_14, LV_TEXT_ALIGN_CENTER, 6, 85, in);
+	calc_pass = calc_label(calc_obj, &epd_font_calc_small, LV_TEXT_ALIGN_CENTER, 6, 85, in);
 
 	lv_obj_add_flag(calc_obj, LV_OBJ_FLAG_HIDDEN);
 }

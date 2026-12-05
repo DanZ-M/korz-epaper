@@ -103,7 +103,9 @@ config KORZ_EPD_CALC
 	bool "Calculator panel (korz-calc): replaces the layer sphere while calculator mode is on"
 	default y
 	depends on KORZ_CALC
-	select LV_FONT_MONTSERRAT_14
-	select LV_FONT_MONTSERRAT_28
+	help
+	  Uses its own 1-bit fonts with only the characters the panel shows (src/fonts/, made with
+	  lv_font_conv from Montserrat SemiBold), about 3 KB instead of ~48 KB for LVGL's
+	  Montserrat 14 + 28.
 
 endif # KORZ_EPD_SCREEN
