@@ -45,6 +45,11 @@ config KORZ_EPD_FAST_FLASH_AFTER
 	default 60
 	range 0 100000
 
+config KORZ_EPD_TUNE
+	bool "&epdt: change the fast driver's settings from the keyboard (limits: epd_tune_config.h)"
+	default y
+	depends on DT_HAS_KORZ_BEHAVIOR_EPD_TUNE_ENABLED
+
 endif # KORZ_EPD_FAST
 
 config KORZ_EPD_REFRESH
@@ -107,5 +112,14 @@ config KORZ_EPD_CALC
 	  Uses its own 1-bit fonts with only the characters the panel shows (src/fonts/, made with
 	  lv_font_conv from Montserrat SemiBold), about 3 KB instead of ~48 KB for LVGL's
 	  Montserrat 14 + 28.
+
+config KORZ_EPD_CALIPER
+	bool "Caliper status between the halves (korz-caliper): searching, connected, to the calculator"
+	default y
+	depends on KORZ_CALIPER
+	help
+	  Nothing is drawn while the bridge is off (&cal CAL_ONOFF). A dotted caliper: switched on,
+	  looking for the device. A solid one: readings arrive and go to the computer. With a funnel
+	  on top: they go into the calculator (korz-calc on, CALC_PASS off).
 
 endif # KORZ_EPD_SCREEN

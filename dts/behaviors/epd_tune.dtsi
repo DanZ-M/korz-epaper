@@ -1,0 +1,11 @@
+/* korz-epaper: &epdt EPDT_BLACK EPDT_UP ...  (needs #include <dt-bindings/korz/epd_tune.h>) */
+/ {
+    behaviors {
+        /omit-if-no-ref/
+        epdt: epdt {
+            compatible = "korz,behavior-epd-tune";
+            #binding-cells = <2>;
+            display-name = "E-paper tuning";
+        };
+    };
+};

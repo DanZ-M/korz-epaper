@@ -64,6 +64,7 @@ for lv in range(widgets.SEGMENTS+1):
 items.append(('epd_arc_muted',widgets.arc(0,True)));see_through.add('epd_arc_muted')
 items+=[('epd_half_l_on',widgets.half('L',True)),('epd_half_l_off',widgets.half_lost('L')),
         ('epd_half_r_on',widgets.half('R',True)),('epd_half_r_off',widgets.half_lost('R'))]
+items+=[('epd_cal_search',widgets.caliper('search')),('epd_cal_ready',widgets.caliper('ready')),('epd_cal_calc',widgets.caliper('calc'))]
 c=['''/*
  * korz-epaper: icons for the e-paper status screen (generated, 1-bit indexed LVGL 9 images:
  * white = 0, black = 1).

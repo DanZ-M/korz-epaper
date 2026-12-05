@@ -446,6 +446,19 @@ void epd_lost(struct epd *e)
 	e->polish = EMPTY;
 }
 
+void epd_reconfigure(struct epd *e)
+{
+	e->session_ok = false;
+	e->analog_on = false;
+}
+
+void epd_invert(struct epd *e)
+{
+	for (int i = 0; i < EPD_PLANE; i++) {
+		e->target[i] = (uint8_t)~e->target[i];
+	}
+}
+
 int epd_write(struct epd *e, int x, int y, int w, int h, const uint8_t *buf)
 {
 	if (!buf || w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > EPD_W || y + h > EPD_H ||

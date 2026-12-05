@@ -106,6 +106,13 @@ int epd_power_off(struct epd *e);
 /* something failed: forget what we believed about the panel so the next commit starts clean */
 void epd_lost(struct epd *e);
 
+/* the settings in epd.cfg were changed while running: the next update reloads the waveform and
+ * registers (frame rate, border). Pulse counts need nothing. The analog supply should be off. */
+void epd_reconfigure(struct epd *e);
+
+/* invert the picture (black <-> white); twice gives the original back. For a visible test. */
+void epd_invert(struct epd *e);
+
 /* the one-frame waveform, for the host test: 159 bytes (153 of LUT + end option, gate, 3 source,
  * VCOM) */
 void epd_build_waveform(uint8_t out[159], uint8_t frame_rate);

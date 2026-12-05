@@ -40,6 +40,10 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <korz/calc.h>
 #endif
 
+#if IS_ENABLED(CONFIG_KORZ_EPD_CALIPER)
+#include <korz/caliper.h>
+#endif
+
 #include "epd_icons.h"
 #include "epd_layout.h"
 #if IS_ENABLED(CONFIG_KORZ_EPD_SIDES)
@@ -54,6 +58,9 @@ static lv_obj_t *layer_obj;
 static lv_obj_t *arc_obj;
 static lv_obj_t *half_l_obj;
 static lv_obj_t *half_r_obj;
+#if IS_ENABLED(CONFIG_KORZ_EPD_CALIPER)
+static lv_obj_t *cal_obj;
+#endif
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 LV_FONT_DECLARE(epd_font_calc_big);   /* 1-bit, " -.0123456789Eor" only */
 LV_FONT_DECLARE(epd_font_calc_small); /* 1-bit, " %*+-./0123456789=ACEMPSor" only */
@@ -478,6 +485,68 @@ static void calc_create(lv_obj_t *screen)
 
 /* ---- the screen (200 x 200) ---- */
 
+#if IS_ENABLED(CONFIG_KORZ_EPD_CALIPER)
+/* ---- caliper: between the halves. Nothing while the bridge is off; dotted while it looks for
+ * the device; solid when readings arrive; with a funnel on top when they go into the calculator ---- */
+
+struct cal_state {
+	bool enabled;
+	enum korz_caliper_state state;
+	bool to_calc;
+};
+
+static void cal_update(struct cal_state st)
+{
+	const lv_image_dsc_t *img = NULL;
+
+	if (st.enabled) {
+		img = st.state != KORZ_CALIPER_READY ? &epd_cal_search
+		      : st.to_calc                    ? &epd_cal_calc
+						      : &epd_cal_ready;
+	}
+	if (img == NULL) {
+		if (!lv_obj_has_flag(cal_obj, LV_OBJ_FLAG_HIDDEN)) {
+			epd_refresh_touch(cal_obj);
+			lv_obj_add_flag(cal_obj, LV_OBJ_FLAG_HIDDEN);
+			epd_refresh_note();
+		}
+		return;
+	}
+	if (lv_obj_has_flag(cal_obj, LV_OBJ_FLAG_HIDDEN)) {
+		lv_obj_remove_flag(cal_obj, LV_OBJ_FLAG_HIDDEN);
+		lv_image_set_src(cal_obj, img);
+		epd_refresh_touch(cal_obj);
+		epd_refresh_note();
+		return;
+	}
+	if (lv_image_get_src(cal_obj) != (const void *)img) {
+		show(cal_obj, img);
+		epd_refresh_note();
+	}
+}
+
+static struct cal_state cal_get_state(const zmk_event_t *eh)
+{
+	struct cal_state st = {
+		.enabled = korz_caliper_is_enabled(),
+		.state = korz_caliper_state(),
+	};
+#if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
+	struct korz_calc_view v;
+
+	korz_calc_get_view(&v);
+	st.to_calc = v.active && !v.pass; /* readings land in the calculator, not in the computer */
+#endif
+	return st;
+}
+
+ZMK_DISPLAY_WIDGET_LISTENER(epd_widget_cal, struct cal_state, cal_update, cal_get_state)
+ZMK_SUBSCRIPTION(epd_widget_cal, korz_caliper_changed);
+#if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
+ZMK_SUBSCRIPTION(epd_widget_cal, korz_calc_changed);
+#endif
+#endif
+
 lv_obj_t *zmk_display_status_screen(void)
 {
 	lv_obj_t *screen = lv_obj_create(NULL);
@@ -493,6 +562,11 @@ lv_obj_t *zmk_display_status_screen(void)
 	arc_obj = lv_image_create(screen); /* after the sphere: drawn over it, white is see-through */
 	half_l_obj = lv_image_create(screen);
 	half_r_obj = lv_image_create(screen);
+#if IS_ENABLED(CONFIG_KORZ_EPD_CALIPER)
+	cal_obj = lv_image_create(screen);
+	lv_image_set_src(cal_obj, &epd_cal_search);
+	lv_obj_add_flag(cal_obj, LV_OBJ_FLAG_HIDDEN);
+#endif
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 	calc_create(screen); /* last: drawn over the sphere when shown */
 #endif
@@ -523,9 +597,15 @@ lv_obj_t *zmk_display_status_screen(void)
 		     EPD_SPHERE_CY - EPD_ARC_CY);
 	lv_obj_align(half_l_obj, LV_ALIGN_TOP_LEFT, EPD_HALF_MARGIN_X, EPD_HALF_Y);
 	lv_obj_align(half_r_obj, LV_ALIGN_TOP_RIGHT, -EPD_HALF_MARGIN_X, EPD_HALF_Y);
+#if IS_ENABLED(CONFIG_KORZ_EPD_CALIPER)
+	lv_obj_align(cal_obj, LV_ALIGN_TOP_MID, 0, EPD_CAL_Y);
+#endif
 
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 	epd_widget_calc_init();
+#endif
+#if IS_ENABLED(CONFIG_KORZ_EPD_CALIPER)
+	epd_widget_cal_init();
 #endif
 	return screen;
 }

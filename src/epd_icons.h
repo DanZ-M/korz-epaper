@@ -48,6 +48,9 @@ extern const lv_image_dsc_t epd_half_l_on; /* 48x37 */
 extern const lv_image_dsc_t epd_half_l_off; /* 48x37 */
 extern const lv_image_dsc_t epd_half_r_on; /* 48x37 */
 extern const lv_image_dsc_t epd_half_r_off; /* 48x37 */
+extern const lv_image_dsc_t epd_cal_search; /* 44x37 */
+extern const lv_image_dsc_t epd_cal_ready; /* 44x37 */
+extern const lv_image_dsc_t epd_cal_calc; /* 44x37 */
 
 /* battery: the icon of the first entry whose minimum level is <= the charge */
 extern const lv_image_dsc_t *const epd_bat_level_icon[16];

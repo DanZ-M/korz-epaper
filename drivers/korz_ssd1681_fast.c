@@ -13,6 +13,7 @@
  */
 #define DT_DRV_COMPAT solomon_ssd1681
 
+#include <stdio.h>
 #include <string.h>
 #include <zephyr/device.h>
 #include <zephyr/drivers/display.h>
@@ -23,6 +24,19 @@
 #include <zephyr/sys/atomic.h>
 
 #include "../src/epd_fast_core.h"
+
+#if IS_ENABLED(CONFIG_KORZ_EPD_TUNE)
+#include <zmk/events/keycode_state_changed.h>
+#include <zmk/hid.h>
+#include <dt-bindings/zmk/hid_usage.h>
+#include <dt-bindings/zmk/hid_usage_pages.h>
+#include <dt-bindings/korz/epd_tune.h>
+#include <korz/epd_tune.h>
+
+#if __has_include("epd_tune_config.h")
+#include "epd_tune_config.h"
+#endif
+#endif
 
 LOG_MODULE_REGISTER(korz_ssd1681, CONFIG_DISPLAY_LOG_LEVEL);
 
@@ -36,8 +50,14 @@ struct fast_config {
 	uint8_t tssv;
 };
 
+enum { T_BLACK, T_WHITE, T_POLISH, T_DELAY, T_FRAME, T_BORDER, T_FLASH, T_SPI, T_COUNT };
+
 struct fast_data {
 	struct epd epd;
+	struct mipi_dbi_config dbi; /* a copy: the SPI clock can change while running */
+	int32_t tv[T_COUNT];        /* the settings now (RAM only) */
+	int32_t boot[T_COUNT];      /* the settings at boot */
+	bool tv_dirty;              /* tv changed, apply before the next update */
 	struct k_mutex lock;
 	struct k_work_delayable idle_work;
 	const struct device *dev;
@@ -46,6 +66,8 @@ struct fast_data {
 	bool pending;       /* something was written since the last commit */
 	bool failed;
 };
+
+static const struct device *g_dev; /* the one display, for the tuning keys */
 
 static int busy_wait(const struct device *dev, uint32_t timeout_ms)
 {
@@ -66,11 +88,12 @@ static int io_cmd(void *ctx, uint8_t cmd, const uint8_t *data, size_t len)
 {
 	const struct device *dev = ctx;
 	const struct fast_config *cfg = dev->config;
+	struct fast_data *d = dev->data;
 	int err = busy_wait(dev, 5000);
 
 	if (!err) {
-		err = mipi_dbi_command_write(cfg->mipi_dev, &cfg->dbi_config, cmd, data, len);
-		mipi_dbi_release(cfg->mipi_dev, &cfg->dbi_config);
+		err = mipi_dbi_command_write(cfg->mipi_dev, &d->dbi, cmd, data, len);
+		mipi_dbi_release(cfg->mipi_dev, &d->dbi);
 	}
 	return err;
 }
@@ -100,11 +123,33 @@ static void note_failure(struct fast_data *d, int err, const char *what)
 	d->failed = true;
 }
 
+/* settings changed from the keyboard take effect here; caller holds the lock */
+static void apply_settings(struct fast_data *d)
+{
+	if (!d->tv_dirty) {
+		return;
+	}
+	d->tv_dirty = false;
+	d->epd.cfg.black_pulses = (uint8_t)d->tv[T_BLACK];
+	d->epd.cfg.white_pulses = (uint8_t)d->tv[T_WHITE];
+	d->epd.cfg.polish_pulses = (uint8_t)d->tv[T_POLISH];
+	d->dbi.config.frequency = (uint32_t)d->tv[T_SPI] * 1000U;
+	if (d->epd.cfg.frame_rate != (uint8_t)d->tv[T_FRAME] ||
+	    d->epd.cfg.border_fast != (uint8_t)d->tv[T_BORDER]) {
+		d->epd.cfg.frame_rate = (uint8_t)d->tv[T_FRAME];
+		d->epd.cfg.border_fast = (uint8_t)d->tv[T_BORDER];
+		epd_power_off(&d->epd);
+		epd_reconfigure(&d->epd); /* the waveform and the border are loaded again */
+	}
+}
+
 /* send what changed; caller holds the lock */
 static void commit(const struct device *dev)
 {
 	struct fast_data *d = dev->data;
 	int err;
+
+	apply_settings(d);
 
 	if (!d->pending) {
 		return;
@@ -112,7 +157,7 @@ static void commit(const struct device *dev)
 	d->pending = false;
 	atomic_set(&d->busy_flag, 0);
 
-	if (!d->epd.panel_known || epd_flash_due(&d->epd, CONFIG_KORZ_EPD_FAST_FLASH_AFTER)) {
+	if (!d->epd.panel_known || epd_flash_due(&d->epd, (unsigned int)d->tv[T_FLASH])) {
 		err = epd_flash(&d->epd);
 		if (err) {
 			note_failure(d, err, "full refresh");
@@ -130,7 +175,7 @@ static void commit(const struct device *dev)
 			d->epd.last.box.c0, d->epd.last.box.c1, d->epd.last.scans,
 			d->epd.last.bytes, d->epd.last.ms);
 	}
-	k_work_reschedule(&d->idle_work, K_MSEC(CONFIG_KORZ_EPD_FAST_POLISH_DELAY_MS));
+	k_work_reschedule(&d->idle_work, K_MSEC(d->tv[T_DELAY]));
 }
 
 static void idle_fn(struct k_work *work)
@@ -140,6 +185,7 @@ static void idle_fn(struct k_work *work)
 	int err = 0;
 
 	k_mutex_lock(&d->lock, K_FOREVER);
+	apply_settings(d);
 	if (epd_polish_pending(&d->epd)) {
 		atomic_set(&d->busy_flag, 0);
 		err = epd_polish(&d->epd);
@@ -265,6 +311,17 @@ static int fast_init(const struct device *dev)
 	}
 
 	d->dev = dev;
+	d->dbi = cfg->dbi_config;
+	d->boot[T_BLACK] = CONFIG_KORZ_EPD_FAST_BLACK_PULSES;
+	d->boot[T_WHITE] = CONFIG_KORZ_EPD_FAST_WHITE_PULSES;
+	d->boot[T_POLISH] = CONFIG_KORZ_EPD_FAST_POLISH_PULSES;
+	d->boot[T_DELAY] = CONFIG_KORZ_EPD_FAST_POLISH_DELAY_MS;
+	d->boot[T_FRAME] = CONFIG_KORZ_EPD_FAST_FRAME_RATE;
+	d->boot[T_BORDER] = CONFIG_KORZ_EPD_FAST_BORDER;
+	d->boot[T_FLASH] = CONFIG_KORZ_EPD_FAST_FLASH_AFTER;
+	d->boot[T_SPI] = (int32_t)(cfg->dbi_config.config.frequency / 1000U);
+	memcpy(d->tv, d->boot, sizeof(d->tv));
+	g_dev = dev;
 	k_mutex_init(&d->lock);
 	k_work_init_delayable(&d->idle_work, idle_fn);
 	epd_init(&d->epd, &io, &ec);
@@ -278,8 +335,225 @@ static int fast_init(const struct device *dev)
 	LOG_INF("fast SSD1681: black %d white %d polish %d, flash after %d updates, SPI max %u Hz",
 		ec.black_pulses, ec.white_pulses, ec.polish_pulses,
 		CONFIG_KORZ_EPD_FAST_FLASH_AFTER, (unsigned int)cfg->dbi_config.config.frequency);
+	/* the settings in the log of every update are the live ones, see epd_tune_config.h */
 	return 0;
 }
+
+
+#if IS_ENABLED(CONFIG_KORZ_EPD_TUNE)
+/* ---------------------------------------------------------------------------------------------
+ * Tuning from the keyboard (&epdt, see epd_tune_config.h for the limits and what each one does)
+ * ------------------------------------------------------------------------------------------- */
+
+#ifndef EPD_TUNE_BLACK_MIN
+#define EPD_TUNE_BLACK_MIN 1
+#define EPD_TUNE_BLACK_MAX 60
+#define EPD_TUNE_BLACK_STEP 1
+#endif
+#ifndef EPD_TUNE_WHITE_MIN
+#define EPD_TUNE_WHITE_MIN 1
+#define EPD_TUNE_WHITE_MAX 60
+#define EPD_TUNE_WHITE_STEP 1
+#endif
+#ifndef EPD_TUNE_POLISH_MIN
+#define EPD_TUNE_POLISH_MIN 0
+#define EPD_TUNE_POLISH_MAX 40
+#define EPD_TUNE_POLISH_STEP 1
+#endif
+#ifndef EPD_TUNE_DELAY_MIN
+#define EPD_TUNE_DELAY_MIN 50
+#define EPD_TUNE_DELAY_MAX 5000
+#define EPD_TUNE_DELAY_STEP 50
+#endif
+#ifndef EPD_TUNE_FRAME_MIN
+#define EPD_TUNE_FRAME_MIN 0
+#define EPD_TUNE_FRAME_MAX 7
+#define EPD_TUNE_FRAME_STEP 1
+#endif
+#ifndef EPD_TUNE_FLASH_MIN
+#define EPD_TUNE_FLASH_MIN 0
+#define EPD_TUNE_FLASH_MAX 1000
+#define EPD_TUNE_FLASH_STEP 10
+#endif
+#ifndef EPD_TUNE_BORDER_LIST
+#define EPD_TUNE_BORDER_LIST 0x00, 0x01, 0x02, 0x03, 0x05, 0x3C, 0x40, 0x70, 0x80, 0xC0
+#endif
+#ifndef EPD_TUNE_SPI_LIST_KHZ
+#define EPD_TUNE_SPI_LIST_KHZ 1000, 2000, 4000, 8000, 10000, 16000, 20000, 24000, 32000
+#endif
+
+static const int32_t border_list[] = {EPD_TUNE_BORDER_LIST};
+static const int32_t spi_list[] = {EPD_TUNE_SPI_LIST_KHZ};
+
+struct tunable {
+	char tag; /* the letter in the typed report */
+	const char *name;
+	int32_t min, max, step;
+	const int32_t *list; /* non-NULL: steps through the list (ascending), min/max unused */
+	uint8_t n;
+};
+
+static const struct tunable tun[T_COUNT] = {
+	[T_BLACK] = {'b', "black pulses", EPD_TUNE_BLACK_MIN, EPD_TUNE_BLACK_MAX, EPD_TUNE_BLACK_STEP},
+	[T_WHITE] = {'w', "white pulses", EPD_TUNE_WHITE_MIN, EPD_TUNE_WHITE_MAX, EPD_TUNE_WHITE_STEP},
+	[T_POLISH] = {'p', "polish pulses", EPD_TUNE_POLISH_MIN, EPD_TUNE_POLISH_MAX,
+		      EPD_TUNE_POLISH_STEP},
+	[T_DELAY] = {'d', "polish delay ms", EPD_TUNE_DELAY_MIN, EPD_TUNE_DELAY_MAX,
+		     EPD_TUNE_DELAY_STEP},
+	[T_FRAME] = {'f', "frame rate", EPD_TUNE_FRAME_MIN, EPD_TUNE_FRAME_MAX, EPD_TUNE_FRAME_STEP},
+	[T_BORDER] = {'r', "border", 0, 0, 0, border_list, ARRAY_SIZE(border_list)},
+	[T_FLASH] = {'n', "flash after", EPD_TUNE_FLASH_MIN, EPD_TUNE_FLASH_MAX, EPD_TUNE_FLASH_STEP},
+	[T_SPI] = {'s', "spi kHz", 0, 0, 0, spi_list, ARRAY_SIZE(spi_list)},
+};
+
+static int32_t step_value(const struct tunable *t, int32_t cur, bool up)
+{
+	if (t->list) {
+		if (up) {
+			for (int i = 0; i < t->n; i++) {
+				if (t->list[i] > cur) {
+					return t->list[i];
+				}
+			}
+			return t->list[t->n - 1];
+		}
+		for (int i = t->n - 1; i >= 0; i--) {
+			if (t->list[i] < cur) {
+				return t->list[i];
+			}
+		}
+		return t->list[0];
+	}
+	int32_t v = cur + (up ? t->step : -t->step);
+
+	return CLAMP(v, t->min, t->max);
+}
+
+/* typing the settings into the computer: lowercase letters, digits and spaces only */
+static uint32_t type_keys[80];
+static uint8_t type_n, type_i;
+static bool type_down;
+
+static void type_fn(struct k_work *work);
+static K_WORK_DELAYABLE_DEFINE(type_work, type_fn);
+
+static void type_fn(struct k_work *work)
+{
+	if (type_i >= type_n) {
+		type_n = 0;
+		return;
+	}
+	raise_zmk_keycode_state_changed_from_encoded(type_keys[type_i], !type_down, k_uptime_get());
+	if (type_down) {
+		type_i++;
+	}
+	type_down = !type_down;
+	k_work_reschedule(&type_work, K_MSEC(10));
+}
+
+static void type_text(const char *s)
+{
+	type_n = type_i = 0;
+	type_down = false;
+	for (; *s && type_n < ARRAY_SIZE(type_keys); s++) {
+		uint32_t id;
+
+		if (*s >= 'a' && *s <= 'z') {
+			id = HID_USAGE_KEY_KEYBOARD_A + (*s - 'a');
+		} else if (*s >= '1' && *s <= '9') {
+			id = HID_USAGE_KEY_KEYBOARD_1_AND_EXCLAMATION + (*s - '1');
+		} else if (*s == '0') {
+			id = HID_USAGE_KEY_KEYBOARD_0_AND_RIGHT_PARENTHESIS;
+		} else if (*s == ' ') {
+			id = HID_USAGE_KEY_KEYBOARD_SPACEBAR;
+		} else {
+			continue;
+		}
+		type_keys[type_n++] = ZMK_HID_USAGE(HID_USAGE_KEY, id);
+	}
+	k_work_reschedule(&type_work, K_NO_WAIT);
+}
+
+static atomic_t job; /* 0 none, else EPDT_TYPE / EPDT_TEST */
+
+static void job_fn(struct k_work *work)
+{
+	const struct device *dev = g_dev;
+	struct fast_data *d = dev->data;
+	int what = (int)atomic_set(&job, 0);
+
+	if (what == EPDT_TYPE) {
+		char text[96];
+		int n = 0;
+
+		for (int i = 0; i < T_COUNT; i++) {
+			n += snprintf(text + n, sizeof(text) - n, "%s%c%d", i ? " " : "", tun[i].tag,
+				      (int)d->tv[i]);
+		}
+		LOG_INF("epdt: %s", text);
+		type_text(text);
+	} else if (what == EPDT_TEST) {
+		k_mutex_lock(&d->lock, K_FOREVER);
+		for (int pass = 0; pass < 2; pass++) {
+			epd_invert(&d->epd);
+			d->pending = true;
+			commit(dev);
+		}
+		k_mutex_unlock(&d->lock);
+	}
+}
+
+static K_WORK_DEFINE(job_work, job_fn);
+
+int korz_epd_tune(uint8_t what, uint8_t action)
+{
+	struct fast_data *d = g_dev ? g_dev->data : NULL;
+
+	if (!d) {
+		return -ENODEV;
+	}
+	if (what == EPDT_ALL) {
+		if (action == EPDT_DEFAULT) {
+			memcpy(d->tv, d->boot, sizeof(d->tv));
+			d->tv_dirty = true;
+			LOG_INF("epdt: all settings back to the boot values");
+		} else if (action == EPDT_TYPE || action == EPDT_TEST) {
+			atomic_set(&job, action);
+			k_work_submit(&job_work);
+		} else {
+			return -EINVAL;
+		}
+		return 0;
+	}
+	if (what >= T_COUNT) {
+		return -EINVAL;
+	}
+	const struct tunable *t = &tun[what];
+	int32_t v = d->tv[what];
+
+	switch (action) {
+	case EPDT_UP:
+	case EPDT_DOWN:
+		v = step_value(t, v, action == EPDT_UP);
+		break;
+	case EPDT_DEFAULT:
+		v = d->boot[what];
+		break;
+	default:
+		return -EINVAL;
+	}
+	d->tv[what] = v;
+	d->tv_dirty = true;
+	if (t->list) {
+		LOG_INF("epdt: %s = %d (list %d..%d)", t->name, (int)v, (int)t->list[0],
+			(int)t->list[t->n - 1]);
+	} else {
+		LOG_INF("epdt: %s = %d (%d..%d), used from the next update", t->name, (int)v,
+			(int)t->min, (int)t->max);
+	}
+	return 0;
+}
+#endif /* CONFIG_KORZ_EPD_TUNE */
 
 static DEVICE_API(display, fast_api) = {
 	.blanking_on = fast_blanking_on,

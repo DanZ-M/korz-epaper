@@ -77,6 +77,34 @@ waveforms are outside the maker's specification: watch for image retention and k
 moderate. The core (`src/epd_fast_core.c`) is tested on the host against a model of the controller:
 `sh tests/host/run.sh`.
 
+### Tuning from the keyboard (`&epdt`)
+
+With `CONFIG_KORZ_EPD_FAST=y` the driver's settings can be changed while it runs, to find what your
+panel likes without a build per try. Include the bindings and use the behavior in the keymap:
+
+```
+#include <behaviors/epd_tune.dtsi>
+#include <dt-bindings/korz/epd_tune.h>
+...
+&epdt EPDT_BLACK EPDT_UP     &epdt EPDT_BLACK EPDT_DOWN
+&epdt EPDT_ALL EPDT_TEST     /* inverts the screen and back with the current settings */
+&epdt EPDT_ALL EPDT_TYPE     /* types "b8 w8 p6 d400 f2 r128 n60 s4000" into the computer */
+&epdt EPDT_ALL EPDT_DEFAULT  /* all back to the boot values */
+```
+
+What: `EPDT_BLACK`, `_WHITE`, `_POLISH`, `_DELAY`, `_FRAME`, `_BORDER`, `_FLASH`, `_SPI`. Action:
+`EPDT_UP`, `EPDT_DOWN`, `EPDT_DEFAULT`. A change is used from the next screen update. Limits, steps
+and what each setting does to the panel are in `epd_tune_config.h` (copy it to `config/`). The values
+are RAM only: a reset or power-off brings back the Kconfig values and the overlay's SPI clock.
+When you are happy, copy what `EPDT_TYPE` printed into the `CONFIG_KORZ_EPD_FAST_*` values (letters:
+b black, w white, p polish, d delay, f frame, r border, n flash after, s SPI kHz).
+
+### Caliper status (`CONFIG_KORZ_EPD_CALIPER`, with korz-caliper)
+
+A small caliper between the two halves. Nothing while the bridge is off (`&cal CAL_ONOFF`); dotted
+while it searches for the device; solid when readings arrive; solid with a funnel (`\ /`) on top
+when they go into the calculator instead of the computer.
+
 ## Notes
 
 - Widgets only call `lv_image_set_src` when the picture really changes (a change is a panel refresh).

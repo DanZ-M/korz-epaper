@@ -420,6 +420,62 @@ static void test_flash_policy(void)
 	free(r);
 }
 
+static void test_runtime_settings(void)
+{
+	struct rig *r = rig_new(false, 8, 8, 0, 4000);
+	uint8_t buf[64] = {0};
+	uint8_t before[EPD_PLANE];
+
+	printf("settings changed while running\n");
+	epd_commit(&r->e);
+	epd_write(&r->e, 0, 0, 64, 8, buf);
+	epd_commit(&r->e);
+	unsigned luts = r->f.cmd_count[0x32];
+
+	CHECK(luts == 1, "waveform loaded once (%u)", luts);
+
+	/* more pulses: no reload needed, and the budget follows at once */
+	r->e.cfg.black_pulses = 20;
+	r->e.cfg.white_pulses = 3;
+	memset(buf, 0xFF, sizeof(buf));
+	epd_write(&r->e, 0, 0, 64, 8, buf);
+	memcpy(before, r->e.shown, sizeof(before));
+	fake_clear_pulses(&r->f);
+	epd_commit(&r->e);
+	r->cfg.black_pulses = 20;
+	r->cfg.white_pulses = 3;
+	r->e.cfg = r->cfg;
+	CHECK(r->f.cmd_count[0x32] == luts, "no waveform reload for pulse counts");
+	check_no_errors(r, "pulses");
+
+	/* frame rate and border: reloaded on the next update */
+	epd_power_off(&r->e);
+	r->e.cfg.frame_rate = 5;
+	r->e.cfg.border_fast = 0x00;
+	epd_reconfigure(&r->e);
+	memset(buf, 0x00, sizeof(buf));
+	epd_write(&r->e, 0, 0, 64, 8, buf);
+	epd_commit(&r->e);
+	CHECK(r->f.cmd_count[0x32] == luts + 1, "waveform reloaded after reconfigure");
+	CHECK((r->f.lut[144] & 7) == 5, "new frame rate in the waveform (%u)", r->f.lut[144] & 7);
+	CHECK(r->f.border == 0x00, "new border value (0x%02x)", r->f.border);
+	check_no_errors(r, "reconfigure");
+
+	/* invert twice gives the picture back; one inversion changes every pixel */
+	uint8_t copy[EPD_PLANE];
+
+	memcpy(copy, r->e.target, sizeof(copy));
+	epd_invert(&r->e);
+	CHECK(epd_has_changes(&r->e), "inverted picture differs");
+	CHECK(epd_commit(&r->e) == 0, "commit inverted");
+	check_planes_zero(r, "after the inverted drive");
+	epd_invert(&r->e);
+	CHECK(!memcmp(copy, r->e.target, sizeof(copy)), "inverted twice is the original");
+	CHECK(epd_commit(&r->e) == 0, "commit back");
+	check_no_errors(r, "invert");
+	free(r);
+}
+
 static void test_commands_whitelist(void)
 {
 	struct rig *r = rig_new(false, 8, 8, 8, 1000);
@@ -498,6 +554,7 @@ int main(void)
 	}
 	test_nothing_to_do();
 	test_flash_policy();
+	test_runtime_settings();
 	test_commands_whitelist();
 
 	printf("estimates (model, not measured)\n");

@@ -21,6 +21,9 @@
 #define EPD_HALF_MARGIN_X 6
 #define EPD_HALF_Y 157
 
+/* the caliper status, centred between the two halves (44 px wide, never wider than a half) */
+#define EPD_CAL_Y EPD_HALF_Y
+
 /* calculator panel (korz-calc): covers the middle, between the top row and the halves */
 #define EPD_CALC_X 4
 #define EPD_CALC_Y 48

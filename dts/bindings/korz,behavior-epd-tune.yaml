@@ -1,0 +1,9 @@
+description: korz-epaper live tuning of the fast e-paper driver (what, action)
+
+compatible: "korz,behavior-epd-tune"
+
+include: two_param.yaml
+
+properties:
+  "#binding-cells":
+    const: 2

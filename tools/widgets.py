@@ -122,3 +122,39 @@ def half_lost(side):
         d.line(q, fill=0, width=int(2.4 * k))
     small = im.resize((HALF_W, HALF_H), Image.BOX)
     return small.point(lambda v: 0 if v < 140 else 255).convert('1', dither=Image.NONE)
+
+
+# ---- caliper status: a small caliper, 44 x 37 (never wider than one half) ----
+CAL_W, CAL_H = 44, 37
+
+def caliper(kind):
+    """kind: 'search' (dotted: switched on, no device yet), 'ready' (solid: readings go to the
+    computer), 'calc' (solid with a funnel on top: readings go into the calculator)."""
+    im = Image.new('1', (CAL_W, CAL_H), 1)
+    px = im.load()
+    solid = kind != 'search'
+
+    def dot(x, y):
+        if 0 <= x < CAL_W and 0 <= y < CAL_H and (solid or (x + y) % 2 == 0):
+            px[x, y] = 0
+
+    def rect(x0, y0, x1, y1):
+        for x in range(x0, x1 + 1):
+            dot(x, y0); dot(x, y1)
+        for y in range(y0, y1 + 1):
+            dot(x0, y); dot(x1, y)
+
+    top = 14 if kind == 'calc' else 8      # the funnel needs the room above
+    rect(1, top, 42, top + 7)               # the beam
+    for x in range(5, 41, 4):               # the scale
+        dot(x, top + 1); dot(x, top + 2); dot(x, top + 3)
+    rect(1, top + 7, 6, top + 21)           # fixed jaw
+    rect(24, top + 7, 29, top + 21)         # sliding jaw
+    for y in range(top + 8, top + 21):      # inner edges of the jaws stay open: reads as a caliper
+        pass
+    if kind == 'calc':                      # "\ /": the numbers go down into the calculator
+        for t in range(10):
+            for w in (0, 1):
+                dot(9 + t + w, 1 + t)       # \
+                dot(34 - t - w, 1 + t)      # /
+    return im
