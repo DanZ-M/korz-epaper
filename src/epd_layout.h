@@ -24,8 +24,13 @@
 /* the caliper status, centred between the two halves (44 px wide, never wider than a half) */
 #define EPD_CAL_Y EPD_HALF_Y
 
-/* calculator panel (korz-calc): covers the middle, between the top row and the halves */
-#define EPD_CALC_X 4
-#define EPD_CALC_Y 48
-#define EPD_CALC_W 192
-#define EPD_CALC_H 106
+/* calculator (korz-calc): the whole screen while calculator mode is on. 25 columns of 8 px;
+ * a 16 px status bar, EPD_CALC_ROWS calculations of 32 px (expression + result), a rule, and the
+ * line being edited. Change the number of rows only together with the heights here. */
+#define EPD_CALC_X 0
+#define EPD_CALC_Y 0
+#define EPD_CALC_W 200
+#define EPD_CALC_H 200
+#define EPD_CALC_ROWS 5
+#define EPD_CALC_HIST_Y 18                       /* 18 + 5 * 32 = 178 */
+#define EPD_CALC_LINE_Y 182                      /* the edit line, 16 px high */
