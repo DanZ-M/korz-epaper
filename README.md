@@ -105,6 +105,22 @@ A small caliper between the two halves. Nothing while the bridge is off (`&cal C
 while it searches for the device; solid when readings arrive; solid with a funnel (`\ /`) on top
 when they go into the calculator instead of the computer.
 
+### Calculator screen (`CONFIG_KORZ_EPD_CALC`, with korz-calc)
+
+While calculator mode is on, the whole screen becomes a Casio-style calculator (25 columns of 8 px,
+rows of 16 px, an 8 x 16 pixel font made from GNU Unifont):
+
+- a black status bar: `DEG`/`RAD`, `INS`/`OVR`, `2nd` when waiting, `M` (memory), `C` (caliper
+  reading), `PASS`, and the converter pair picked (`in>mm`) on the right;
+- the last 5 calculations, expression on the left and result on the right. The line picked with
+  the history keys is drawn inverted and stays in view;
+- a rule, then the line being edited with its cursor: a thin bar when typing inserts, an underline
+  when it overwrites. A longer line scrolls to keep the cursor in view; an error message replaces
+  the line until the next key.
+
+Every key press is one partial refresh of the rows that changed. The sizes are in `src/epd_layout.h`
+(`EPD_CALC_*`); the font is `src/fonts/epd_font_calc.c` (see `NOTICE.md` for how it was made).
+
 ## Notes
 
 - Widgets only call `lv_image_set_src` when the picture really changes (a change is a panel refresh).

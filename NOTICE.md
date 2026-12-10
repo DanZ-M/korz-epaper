@@ -13,3 +13,8 @@ The fast SSD1681 driver (`src/epd_fast_core.c`, `drivers/korz_ssd1681_fast.c`):
   scans, fast SPI) is from kuslota's InkBoy project and its `docs/tuning.md`, and from the
   accompanying video "Can 30 FPS E-Paper Still Be Efficient?". Only the display-driver ideas were
   used, written again here for the SSD1681; none of InkBoy's code is copied.
+
+The calculator font (`src/fonts/epd_font_calc.c`, ASCII 0x20-0x7E at 16 px, 1 bit per pixel) is
+converted from GNU Unifont (GPL-2.0-or-later with the font embedding exception, or SIL OFL 1.1,
+as the Unifont project allows). Made with: `lv_font_conv --font unifont.otf -r 0x20-0x7E --size 16
+--bpp 1 --format lvgl --no-compress --no-kerning --lv-include lvgl.h -o epd_font_calc.c`.

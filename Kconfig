@@ -105,13 +105,13 @@ config KORZ_EPD_SIDES_POLL_MS
 	depends on KORZ_EPD_SIDES
 
 config KORZ_EPD_CALC
-	bool "Calculator panel (korz-calc): replaces the layer sphere while calculator mode is on"
+	bool "Calculator screen (korz-calc): the whole screen while calculator mode is on"
 	default y
 	depends on KORZ_CALC
 	help
-	  Uses its own 1-bit fonts with only the characters the panel shows (src/fonts/, made with
-	  lv_font_conv from Montserrat SemiBold), about 3 KB instead of ~48 KB for LVGL's
-	  Montserrat 14 + 28.
+	  A Casio-style screen: status bar, the last calculations and the line being edited with a
+	  cursor. Uses its own 8 x 16 pixel 1-bit font (src/fonts/epd_font_calc.c, ASCII only, made
+	  with lv_font_conv from GNU Unifont), about 4 KB.
 
 config KORZ_EPD_CALIPER
 	bool "Caliper status between the halves (korz-caliper): searching, connected, to the calculator"
