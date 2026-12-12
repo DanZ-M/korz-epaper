@@ -62,7 +62,9 @@ static lv_obj_t *half_r_obj;
 static lv_obj_t *cal_obj;
 #endif
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
-LV_FONT_DECLARE(epd_font_calc); /* 8 x 16 pixel font (GNU Unifont), ASCII only */
+LV_FONT_DECLARE(epd_font_calc);     /* 8 x 16 pixel font (GNU Unifont), ASCII only */
+LV_FONT_DECLARE(epd_font_calc_big);  /* bold, 14 x 24: the line being edited, converter numbers */
+LV_FONT_DECLARE(epd_font_calc_mid);  /* 12 x 21: results and the converter group */
 static lv_obj_t *calc_obj;
 #endif
 
@@ -369,19 +371,31 @@ static void sides_poll_fn(struct k_work *work)
 
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 /* ---- calculator: the whole screen while calculator mode is on, like a Casio Run-Mat screen:
- * a status bar, the last calculations (expression left, result right) and the line being
- * edited with its cursor at the bottom. 25 columns of 8 px, rows of 16 px. ---- */
+ * a status bar, the last calculations (expression left in 16 px, result right in 20 px) with a
+ * scroll marker on the right edge, and the line being edited in bold 23 px at the bottom, 14
+ * columns of 14 px. The unit converter is a second full-screen window over it. ---- */
 
-#define CALC_COLS 25
+#define CALC_COLS 25  /* 8 px columns: status bar and expressions */
+#define CALC_LCOLS 14 /* 14 px columns: the edit line */
 
 static lv_obj_t *calc_status_bar, *calc_status_l, *calc_status_r;
 static struct {
 	lv_obj_t *box, *expr, *val;
 	bool sel; /* drawn inverted */
 } calc_row[EPD_CALC_ROWS];
-static lv_obj_t *calc_line, *calc_cursor;
-static int calc_win;                 /* first column of the edit line that is shown */
+static lv_obj_t *calc_line, *calc_cursor, *calc_track, *calc_thumb;
+static int calc_win;                   /* first column of the edit line that is shown */
+static int calc_off;                   /* history line at the bottom of the list */
 static int calc_cx = -1, calc_cw = -1; /* where the cursor is drawn now */
+static int calc_ty = -1, calc_th = -1; /* where the scroll thumb is drawn now */
+
+/* the converter window: the group, then two lines of number and unit */
+enum { CVW_GROUP, CVW_NUM0, CVW_UNIT0, CVW_NUM1, CVW_UNIT1, CVW_COUNT };
+static lv_obj_t *conv_obj, *conv_hint;
+static struct {
+	lv_obj_t *box, *label;
+	bool inv;
+} conv_f[CVW_COUNT];
 
 static void set_hidden(lv_obj_t *obj, bool hidden)
 {
@@ -415,26 +429,72 @@ static void fit(char *s)
 	}
 }
 
+/* a box with its label drawn inverted (white on black) or not; true = something changed */
+static bool conv_field(int i, const char *text, bool inv)
+{
+	bool changed = set_text(conv_f[i].label, text);
+
+	if (inv != conv_f[i].inv) {
+		conv_f[i].inv = inv;
+		lv_obj_set_style_bg_color(conv_f[i].box, inv ? lv_color_black() : lv_color_white(),
+					  LV_PART_MAIN);
+		lv_obj_set_style_text_color(conv_f[i].label, inv ? lv_color_white() : lv_color_black(),
+					    LV_PART_MAIN);
+		epd_refresh_touch(conv_f[i].box);
+		changed = true;
+	}
+	return changed;
+}
+
+static bool conv_update(const struct korz_calc_view *v)
+{
+	char t[40];
+	bool changed = false;
+
+	snprintf(t, sizeof(t), "< %s >", v->conv_group_name);
+	changed |= conv_field(CVW_GROUP, t, v->conv_focus == 0);
+	for (int r = 0; r < 2; r++) {
+		changed |= conv_field(CVW_NUM0 + 2 * r, v->conv_txt[r], v->conv_focus == 1 + 2 * r);
+		snprintf(t, sizeof(t), "< %s >", v->conv_unit[r]);
+		changed |= conv_field(CVW_UNIT0 + 2 * r, t, v->conv_focus == 2 + 2 * r);
+	}
+	return changed;
+}
+
 static void calc_update(struct korz_calc_view v)
 {
 	bool was_active = !lv_obj_has_flag(calc_obj, LV_OBJ_FLAG_HIDDEN);
 	bool changed = v.active != was_active;
+	bool conv_was = !lv_obj_has_flag(conv_obj, LV_OBJ_FLAG_HIDDEN);
 	char t[CALC_COLS * 8], e[96], r[24];
 
 	if (v.active) {
-		/* status bar: DEG INS 2nd M C PASS        in>mm */
+		/* status bar: DEG INS 2nd M C PASS                 3/10 */
 		snprintf(t, sizeof(t), "%s %s%s%s%s%s", v.deg ? "DEG" : "RAD", v.insert ? "INS" : "OVR",
 			 v.second ? " 2nd" : "", v.has_mem ? " M" : "", v.has_cal ? " C" : "",
 			 v.pass ? " PASS" : "");
 		changed |= set_text(calc_status_l, t);
-		changed |= set_text(calc_status_r, v.conv);
+		if (v.sel >= 0) {
+			snprintf(t, sizeof(t), "%d/%d", v.sel + 1, v.hist_n);
+		} else {
+			t[0] = '\0';
+		}
+		changed |= set_text(calc_status_r, t);
 
-		/* history: the picked line stays in view, the rest scrolls from the newest */
-		int off = v.sel >= EPD_CALC_ROWS ? v.sel - EPD_CALC_ROWS + 1 : 0;
-
+		/* history: scrolls only as far as it takes to keep the picked line in view */
+		if (v.sel < 0) {
+			calc_off = 0;
+		} else if (v.sel < calc_off) {
+			calc_off = v.sel;
+		} else if (v.sel >= calc_off + EPD_CALC_ROWS) {
+			calc_off = v.sel - EPD_CALC_ROWS + 1;
+		}
+		if (calc_off > MAX(0, v.hist_n - EPD_CALC_ROWS)) {
+			calc_off = MAX(0, v.hist_n - EPD_CALC_ROWS);
+		}
 		for (int k = 0; k < EPD_CALC_ROWS; k++) {
-			bool have = korz_calc_get_hist(off + k, e, sizeof(e), r, sizeof(r));
-			bool sel = have && v.sel == off + k;
+			bool have = korz_calc_get_hist(calc_off + k, e, sizeof(e), r, sizeof(r));
+			bool sel = have && v.sel == calc_off + k;
 
 			if (have) {
 				fit(e);
@@ -460,6 +520,29 @@ static void calc_update(struct korz_calc_view v)
 			}
 		}
 
+		/* the scroll marker: a thumb on a thin track, only when there is more than fits */
+		int th = -1, ty = -1;
+
+		if (v.hist_n > EPD_CALC_ROWS) {
+			int span = EPD_CALC_ROWS * EPD_CALC_ROW_H, more = v.hist_n - EPD_CALC_ROWS;
+
+			th = MAX(8, span * EPD_CALC_ROWS / v.hist_n);
+			ty = EPD_CALC_HIST_Y + (more - calc_off) * (span - th) / more;
+		}
+		if (th != calc_th || ty != calc_ty) {
+			epd_refresh_touch(calc_track);
+			calc_th = th;
+			calc_ty = ty;
+			set_hidden(calc_track, th < 0);
+			set_hidden(calc_thumb, th < 0);
+			if (th >= 0) {
+				lv_obj_set_size(calc_thumb, 4, th);
+				lv_obj_set_pos(calc_thumb, EPD_CALC_W - 4, ty);
+			}
+			epd_refresh_touch(calc_track);
+			changed = true;
+		}
+
 		/* the line being edited (an error message replaces it until the next key) */
 		bool show_cursor = !v.err && v.sel < 0;
 
@@ -469,15 +552,15 @@ static void calc_update(struct korz_calc_view v)
 		} else {
 			if (v.cursor_col < calc_win) {
 				calc_win = v.cursor_col;
-			} else if (v.cursor_col > calc_win + CALC_COLS - 1) {
-				calc_win = v.cursor_col - (CALC_COLS - 1);
+			} else if (v.cursor_col > calc_win + CALC_LCOLS - 1) {
+				calc_win = v.cursor_col - (CALC_LCOLS - 1);
 			}
 			snprintf(t, sizeof(t), "%s", v.line + MIN(calc_win, (int)strlen(v.line)));
 		}
 		changed |= set_text(calc_line, t);
 
-		int x = (v.cursor_col - calc_win) * 8, w = v.insert ? 2 : 8;
-		int h = v.insert ? 16 : 3, y = EPD_CALC_LINE_Y + (v.insert ? 0 : 13);
+		int x = (v.cursor_col - calc_win) * 14, w = v.insert ? 2 : 14;
+		int h = v.insert ? 24 : 3, y = EPD_CALC_LINE_Y + (v.insert ? 0 : 21);
 
 		if (!show_cursor) {
 			x = -1;
@@ -494,6 +577,19 @@ static void calc_update(struct korz_calc_view v)
 			epd_refresh_touch(calc_cursor);
 			changed = true;
 		}
+	}
+
+	/* the converter window over it */
+	bool conv_on = v.active && v.conv_open;
+
+	if (conv_on) {
+		changed |= conv_update(&v);
+	}
+	if (conv_on != conv_was) {
+		epd_refresh_touch(conv_obj); /* the whole screen changes */
+		set_hidden(conv_obj, !conv_on);
+		epd_refresh_touch(conv_obj);
+		changed = true;
 	}
 	if (!changed) {
 		return;
@@ -534,18 +630,31 @@ static lv_obj_t *calc_box(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int
 	return o;
 }
 
-static lv_obj_t *calc_label(lv_obj_t *parent, lv_text_align_t align, int32_t y, bool white)
+static lv_obj_t *calc_label(lv_obj_t *parent, const lv_font_t *font, lv_text_align_t align,
+			    int32_t x, int32_t y, int32_t w, bool white)
 {
 	lv_obj_t *l = lv_label_create(parent);
 
 	lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_CLIP);
 	lv_label_set_text(l, "");
-	lv_obj_set_style_text_font(l, &epd_font_calc, LV_PART_MAIN);
+	lv_obj_set_style_text_font(l, font, LV_PART_MAIN);
 	lv_obj_set_style_text_color(l, white ? lv_color_white() : lv_color_black(), LV_PART_MAIN);
 	lv_obj_set_style_text_align(l, align, LV_PART_MAIN);
-	lv_obj_set_width(l, EPD_CALC_W);
-	lv_obj_set_pos(l, 0, y);
+	lv_obj_set_width(l, w);
+	lv_obj_set_pos(l, x, y);
 	return l;
+}
+
+/* a bordered field of the converter window; its label is centred or right aligned */
+static void conv_make(int i, int32_t y, int32_t h, const lv_font_t *font, lv_text_align_t align)
+{
+	conv_f[i].box = calc_box(conv_obj, 2, y, EPD_CALC_W - 4, h, false);
+	lv_obj_set_style_border_width(conv_f[i].box, 2, LV_PART_MAIN);
+	lv_obj_set_style_border_color(conv_f[i].box, lv_color_black(), LV_PART_MAIN);
+	int32_t lh = lv_font_get_line_height(font);
+
+	conv_f[i].label = calc_label(conv_f[i].box, font, align, 4, (h - 4 - lh) / 2,
+				     EPD_CALC_W - 4 - 4 - 8, false);
 }
 
 static void calc_create(lv_obj_t *screen)
@@ -553,22 +662,44 @@ static void calc_create(lv_obj_t *screen)
 	calc_obj = calc_box(screen, EPD_CALC_X, EPD_CALC_Y, EPD_CALC_W, EPD_CALC_H, false);
 
 	calc_status_bar = calc_box(calc_obj, 0, 0, EPD_CALC_W, 16, true);
-	calc_status_l = calc_label(calc_status_bar, LV_TEXT_ALIGN_LEFT, 0, true);
-	calc_status_r = calc_label(calc_status_bar, LV_TEXT_ALIGN_RIGHT, 0, true);
+	calc_status_l = calc_label(calc_status_bar, &epd_font_calc, LV_TEXT_ALIGN_LEFT, 0, 0,
+				   EPD_CALC_W, true);
+	calc_status_r = calc_label(calc_status_bar, &epd_font_calc, LV_TEXT_ALIGN_RIGHT, 0, 0,
+				   EPD_CALC_W, true);
 
 	for (int k = 0; k < EPD_CALC_ROWS; k++) { /* k = 0 is the newest, next to the edit line */
-		int y = EPD_CALC_HIST_Y + (EPD_CALC_ROWS - 1 - k) * 32;
+		int y = EPD_CALC_HIST_Y + (EPD_CALC_ROWS - 1 - k) * EPD_CALC_ROW_H;
 
-		calc_row[k].box = calc_box(calc_obj, 0, y, EPD_CALC_W, 32, false);
-		calc_row[k].expr = calc_label(calc_row[k].box, LV_TEXT_ALIGN_LEFT, 0, false);
-		calc_row[k].val = calc_label(calc_row[k].box, LV_TEXT_ALIGN_RIGHT, 16, false);
+		calc_row[k].box = calc_box(calc_obj, 0, y, EPD_CALC_W - 6, EPD_CALC_ROW_H, false);
+		calc_row[k].expr = calc_label(calc_row[k].box, &epd_font_calc, LV_TEXT_ALIGN_LEFT, 0, 0,
+					      EPD_CALC_W - 6, false);
+		calc_row[k].val = calc_label(calc_row[k].box, &epd_font_calc_mid, LV_TEXT_ALIGN_RIGHT, 0,
+					     16, EPD_CALC_W - 6, false);
 	}
+	calc_track = calc_box(calc_obj, EPD_CALC_W - 3, EPD_CALC_HIST_Y, 2,
+			      EPD_CALC_ROWS * EPD_CALC_ROW_H, true);
+	calc_thumb = calc_box(calc_obj, EPD_CALC_W - 4, EPD_CALC_HIST_Y, 4, 8, true);
+	lv_obj_add_flag(calc_track, LV_OBJ_FLAG_HIDDEN);
+	lv_obj_add_flag(calc_thumb, LV_OBJ_FLAG_HIDDEN);
+
 	calc_box(calc_obj, 0, EPD_CALC_LINE_Y - 4, EPD_CALC_W, 2, true); /* a rule above the line */
-	calc_line = calc_label(calc_obj, LV_TEXT_ALIGN_LEFT, EPD_CALC_LINE_Y, false);
-	calc_cursor = calc_box(calc_obj, 0, EPD_CALC_LINE_Y, 2, 16, true);
+	calc_line = calc_label(calc_obj, &epd_font_calc_big, LV_TEXT_ALIGN_LEFT, 0, EPD_CALC_LINE_Y,
+			       EPD_CALC_W, false);
+	calc_cursor = calc_box(calc_obj, 0, EPD_CALC_LINE_Y, 2, 24, true);
 	lv_obj_add_flag(calc_cursor, LV_OBJ_FLAG_HIDDEN);
 
 	lv_obj_add_flag(calc_obj, LV_OBJ_FLAG_HIDDEN);
+
+	/* the converter window: group, upper number and unit, lower number and unit, a hint */
+	conv_obj = calc_box(screen, EPD_CALC_X, EPD_CALC_Y, EPD_CALC_W, EPD_CALC_H, false);
+	conv_make(CVW_GROUP, 2, 28, &epd_font_calc_mid, LV_TEXT_ALIGN_CENTER);
+	conv_make(CVW_NUM0, 38, 34, &epd_font_calc_big, LV_TEXT_ALIGN_RIGHT);
+	conv_make(CVW_UNIT0, 74, 26, &epd_font_calc, LV_TEXT_ALIGN_CENTER);
+	conv_make(CVW_NUM1, 106, 34, &epd_font_calc_big, LV_TEXT_ALIGN_RIGHT);
+	conv_make(CVW_UNIT1, 142, 26, &epd_font_calc, LV_TEXT_ALIGN_CENTER);
+	conv_hint = calc_label(conv_obj, &epd_font_calc, LV_TEXT_ALIGN_CENTER, 0, 180, EPD_CALC_W, false);
+	lv_label_set_text(conv_hint, "EXE use   SEND type");
+	lv_obj_add_flag(conv_obj, LV_OBJ_FLAG_HIDDEN);
 }
 #endif
 

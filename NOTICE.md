@@ -18,3 +18,10 @@ The calculator font (`src/fonts/epd_font_calc.c`, ASCII 0x20-0x7E at 16 px, 1 bi
 converted from GNU Unifont (GPL-2.0-or-later with the font embedding exception, or SIL OFL 1.1,
 as the Unifont project allows). Made with: `lv_font_conv --font unifont.otf -r 0x20-0x7E --size 16
 --bpp 1 --format lvgl --no-compress --no-kerning --lv-include lvgl.h -o epd_font_calc.c`.
+
+The bold and the medium calculator fonts (`epd_font_calc_big.c`: DejaVu Sans Mono Bold 23 px;
+`epd_font_calc_mid.c`: DejaVu Sans Mono 20 px; ASCII 0x20-0x7E, 1 bit per pixel) are converted from
+DejaVu Sans Mono (Bitstream Vera licence plus public-domain DejaVu changes; free to use, modify and
+embed). Made with: `lv_font_conv --font DejaVuSansMono-Bold.ttf -r 0x20-0x7E --size 23 --bpp 1
+--format lvgl --no-compress --no-kerning --lv-font-name epd_font_calc_big -o epd_font_calc_big.c`
+(and `DejaVuSansMono.ttf --size 20 --lv-font-name epd_font_calc_mid`).

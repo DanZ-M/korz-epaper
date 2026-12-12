@@ -107,19 +107,22 @@ when they go into the calculator instead of the computer.
 
 ### Calculator screen (`CONFIG_KORZ_EPD_CALC`, with korz-calc)
 
-While calculator mode is on, the whole screen becomes a Casio-style calculator (25 columns of 8 px,
-rows of 16 px, an 8 x 16 pixel font made from GNU Unifont):
+While calculator mode is on, the whole screen becomes a Casio-style calculator:
 
 - a black status bar: `DEG`/`RAD`, `INS`/`OVR`, `2nd` when waiting, `M` (memory), `C` (caliper
-  reading), `PASS`, and the converter pair picked (`in>mm`) on the right;
-- the last 5 calculations, expression on the left and result on the right. The line picked with
-  the history keys is drawn inverted and stays in view;
-- a rule, then the line being edited with its cursor: a thin bar when typing inserts, an underline
-  when it overwrites. A longer line scrolls to keep the cursor in view; an error message replaces
-  the line until the next key.
+  reading), `PASS`, and the picked history line (`3/10`) on the right;
+- the last 4 calculations: expression (16 px) above, result (20 px) on the right. The line picked
+  with the history keys is drawn inverted; the list scrolls to keep it in view, and a marker on the
+  right edge shows where you are when there are more than fit;
+- a rule, then the line being edited in bold 23 px (14 columns) with its cursor: a thin bar when
+  typing inserts, an underline when it overwrites. A longer line scrolls to keep the cursor in
+  view; an error message replaces the line until the next key.
 
-Every key press is one partial refresh of the rows that changed. The sizes are in `src/epd_layout.h`
-(`EPD_CALC_*`); the font is `src/fonts/epd_font_calc.c` (see `NOTICE.md` for how it was made).
+`&calc CALC_CONV_OPEN` puts the converter window over it: the group on top, then two lines of
+number and unit; the field that has the focus is drawn inverted.
+
+Every key press is one partial refresh of the fields that changed. The sizes are in
+`src/epd_layout.h` (`EPD_CALC_*`); the fonts are in `src/fonts/` (see `NOTICE.md`).
 
 ## Notes
 

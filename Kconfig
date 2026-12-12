@@ -109,9 +109,9 @@ config KORZ_EPD_CALC
 	default y
 	depends on KORZ_CALC
 	help
-	  A Casio-style screen: status bar, the last calculations and the line being edited with a
-	  cursor. Uses its own 8 x 16 pixel 1-bit font (src/fonts/epd_font_calc.c, ASCII only, made
-	  with lv_font_conv from GNU Unifont), about 4 KB.
+	  A Casio-style screen: status bar, the last calculations with a scroll marker, the line being
+	  edited in bold, and the unit converter window. Uses three 1-bit fonts (src/fonts/, ASCII
+	  only, made with lv_font_conv from GNU Unifont and DejaVu Sans Mono), about 17 KB.
 
 config KORZ_EPD_CALIPER
 	bool "Caliper status between the halves (korz-caliper): searching, connected, to the calculator"
