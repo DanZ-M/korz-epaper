@@ -3,17 +3,41 @@
  * Copy it to your ZMK config folder (config/epd_tune_config.h, next to keyfx_config.h).
  * Without it the module uses the values written here.
  *
+ * LEVELS (the same in every korz module)
+ *   korzdongle.conf / korz.conf   only the switch: CONFIG_KORZ_EPD_FAST=y (or n: the module is off
+ *                                 and the build still works; &epdt then does nothing).
+ *   this file                     every value of the module: the defaults, the live tuning on/off,
+ *                                 the limits and steps. Anything left out takes the default
+ *                                 written in src/epd_defaults.h.
+ *   Kconfig                       only the switch and what it needs; no values.
+ * =========================================================================== */
+
+/* ---- the values the driver starts with (and &epdt ... EPDT_DEFAULT returns to) ---- */
+#define EPD_TUNE_BLACK_DEFAULT   8     /* drive passes toward black                          */
+#define EPD_TUNE_WHITE_DEFAULT   8     /* drive passes toward white                          */
+#define EPD_TUNE_POLISH_DEFAULT  6     /* extra passes when the screen is quiet (0 = none)   */
+#define EPD_TUNE_DELAY_DEFAULT   400   /* quiet time before the polish and power-off, ms     */
+#define EPD_TUNE_FRAME_DEFAULT   2     /* waveform frame rate code 0..7                      */
+#define EPD_TUNE_BORDER_DEFAULT  0x80  /* border waveform for fast updates (0x80 = still)    */
+#define EPD_TUNE_FLASH_DEFAULT   60    /* full flashing refresh after this many fast updates */
+/* the SPI clock is the overlay's mipi-max-frequency */
+
+/* ---- live tuning from the keyboard ---- */
+#define EPD_TUNE_ENABLE          1     /* 0: &epdt is not built in, the driver always runs on the
+                                          defaults above (use it to rule the live tuning out as
+                                          the cause of a problem)                             */
+
+/* ===========================================================================
  * HOW IT WORKS
  *   &epdt EPDT_BLACK EPDT_UP   (and EPDT_DOWN) changes one setting by one step, within MIN..MAX.
  *   &epdt EPDT_BLACK EPDT_DEFAULT   puts that one back, &epdt EPDT_ALL EPDT_DEFAULT all of them.
  *   &epdt EPDT_ALL EPDT_TYPE   types the settings into the computer, e.g.
- *                              "b8 w8 p6 d400 f2 r128 n60 s4000": copy them to Kconfig when happy.
+ *                              "b8 w8 p6 d400 f2 r128 n60 s4000": copy them to the EPD_TUNE_*_DEFAULT lines above when happy.
  *   &epdt EPDT_ALL EPDT_TEST   inverts the whole screen and back, using the current settings,
  *                              so you can judge contrast, speed and ghosting.
  *   The values live in RAM only: a reset or power-off brings back the boot values, which are the
- *   Kconfig values (CONFIG_KORZ_EPD_FAST_*) and, for the SPI clock, the overlay's
- *   mipi-max-frequency. The limits below are the only safety net: nothing is checked against
- *   what the panel can take.
+ *   EPD_TUNE_*_DEFAULT above and, for the SPI clock, the overlay's mipi-max-frequency.
+ *   The limits below are the only safety net: nothing is checked against what the panel can take.
  *
  * WHAT EACH SETTING DOES, AND WHAT GOES WRONG AT THE EXTREMES
  *   BLACK / WHITE pulses  How many times a changed pixel is driven toward black / white, one

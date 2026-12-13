@@ -24,18 +24,15 @@
 #include <zephyr/sys/atomic.h>
 
 #include "../src/epd_fast_core.h"
+#include "../src/epd_defaults.h" /* also reads config/epd_tune_config.h */
 
-#if IS_ENABLED(CONFIG_KORZ_EPD_TUNE)
+#include <korz/epd_tune.h>
+#if EPD_TUNE_ENABLE
 #include <zmk/events/keycode_state_changed.h>
 #include <zmk/hid.h>
 #include <dt-bindings/zmk/hid_usage.h>
 #include <dt-bindings/zmk/hid_usage_pages.h>
 #include <dt-bindings/korz/epd_tune.h>
-#include <korz/epd_tune.h>
-
-#if __has_include("epd_tune_config.h")
-#include "epd_tune_config.h"
-#endif
 #endif
 
 LOG_MODULE_REGISTER(korz_ssd1681, CONFIG_DISPLAY_LOG_LEVEL);
@@ -288,11 +285,11 @@ static int fast_init(const struct device *dev)
 	struct epd_io io = {io_cmd, io_wait, io_now, io_abort, (void *)dev};
 	struct epd_cfg ec = {
 		.rotated180 = cfg->rotation == 180,
-		.black_pulses = CONFIG_KORZ_EPD_FAST_BLACK_PULSES,
-		.white_pulses = CONFIG_KORZ_EPD_FAST_WHITE_PULSES,
-		.polish_pulses = CONFIG_KORZ_EPD_FAST_POLISH_PULSES,
-		.frame_rate = CONFIG_KORZ_EPD_FAST_FRAME_RATE,
-		.border_fast = CONFIG_KORZ_EPD_FAST_BORDER,
+		.black_pulses = EPD_TUNE_BLACK_DEFAULT,
+		.white_pulses = EPD_TUNE_WHITE_DEFAULT,
+		.polish_pulses = EPD_TUNE_POLISH_DEFAULT,
+		.frame_rate = EPD_TUNE_FRAME_DEFAULT,
+		.border_fast = EPD_TUNE_BORDER_DEFAULT,
 		.border_full = 0x05,
 		.tssv = cfg->tssv,
 	};
@@ -312,13 +309,13 @@ static int fast_init(const struct device *dev)
 
 	d->dev = dev;
 	d->dbi = cfg->dbi_config;
-	d->boot[T_BLACK] = CONFIG_KORZ_EPD_FAST_BLACK_PULSES;
-	d->boot[T_WHITE] = CONFIG_KORZ_EPD_FAST_WHITE_PULSES;
-	d->boot[T_POLISH] = CONFIG_KORZ_EPD_FAST_POLISH_PULSES;
-	d->boot[T_DELAY] = CONFIG_KORZ_EPD_FAST_POLISH_DELAY_MS;
-	d->boot[T_FRAME] = CONFIG_KORZ_EPD_FAST_FRAME_RATE;
-	d->boot[T_BORDER] = CONFIG_KORZ_EPD_FAST_BORDER;
-	d->boot[T_FLASH] = CONFIG_KORZ_EPD_FAST_FLASH_AFTER;
+	d->boot[T_BLACK] = EPD_TUNE_BLACK_DEFAULT;
+	d->boot[T_WHITE] = EPD_TUNE_WHITE_DEFAULT;
+	d->boot[T_POLISH] = EPD_TUNE_POLISH_DEFAULT;
+	d->boot[T_DELAY] = EPD_TUNE_DELAY_DEFAULT;
+	d->boot[T_FRAME] = EPD_TUNE_FRAME_DEFAULT;
+	d->boot[T_BORDER] = EPD_TUNE_BORDER_DEFAULT;
+	d->boot[T_FLASH] = EPD_TUNE_FLASH_DEFAULT;
 	d->boot[T_SPI] = (int32_t)(cfg->dbi_config.config.frequency / 1000U);
 	memcpy(d->tv, d->boot, sizeof(d->tv));
 	g_dev = dev;
@@ -334,13 +331,13 @@ static int fast_init(const struct device *dev)
 	k_msleep(RESET_MS);
 	LOG_INF("fast SSD1681: black %d white %d polish %d, flash after %d updates, SPI max %u Hz",
 		ec.black_pulses, ec.white_pulses, ec.polish_pulses,
-		CONFIG_KORZ_EPD_FAST_FLASH_AFTER, (unsigned int)cfg->dbi_config.config.frequency);
+		EPD_TUNE_FLASH_DEFAULT, (unsigned int)cfg->dbi_config.config.frequency);
 	/* the settings in the log of every update are the live ones, see epd_tune_config.h */
 	return 0;
 }
 
 
-#if IS_ENABLED(CONFIG_KORZ_EPD_TUNE)
+#if EPD_TUNE_ENABLE
 /* ---------------------------------------------------------------------------------------------
  * Tuning from the keyboard (&epdt, see epd_tune_config.h for the limits and what each one does)
  * ------------------------------------------------------------------------------------------- */
@@ -553,7 +550,14 @@ int korz_epd_tune(uint8_t what, uint8_t action)
 	}
 	return 0;
 }
-#endif /* CONFIG_KORZ_EPD_TUNE */
+#else  /* EPD_TUNE_ENABLE 0: the driver runs on the defaults, &epdt does nothing */
+int korz_epd_tune(uint8_t what, uint8_t action)
+{
+	ARG_UNUSED(what);
+	ARG_UNUSED(action);
+	return -ENOTSUP;
+}
+#endif /* EPD_TUNE_ENABLE */
 
 static DEVICE_API(display, fast_api) = {
 	.blanking_on = fast_blanking_on,

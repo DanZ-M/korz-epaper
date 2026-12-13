@@ -62,11 +62,12 @@ What it does differently:
 - Keeps the panel supply on between scans and sends only the changed box over SPI.
 - When the screen has been quiet (default 400 ms) it drives the changed box a few extra passes
   ("polish") and powers the panel supply off. Any new write interrupts it.
-- A normal flashing full refresh at boot and after `KORZ_EPD_FAST_FLASH_AFTER` fast updates.
+- A normal flashing full refresh at boot and after `EPD_TUNE_FLASH_DEFAULT` fast updates.
 - Any SPI/BUSY error makes the next update a full refresh.
 
-Tunables: `KORZ_EPD_FAST_BLACK_PULSES`, `_WHITE_PULSES`, `_POLISH_PULSES`, `_POLISH_DELAY_MS`,
-`_FRAME_RATE`, `_BORDER`, `_FLASH_AFTER`. Raising `mipi-max-frequency` in the overlay from 1 MHz to
+Tunables, all in `config/epd_tune_config.h` (Kconfig only has the on/off switch `CONFIG_KORZ_EPD_FAST`):
+`EPD_TUNE_BLACK_DEFAULT`, `_WHITE_`, `_POLISH_`, `_DELAY_`, `_FRAME_`, `_BORDER_`, `_FLASH_DEFAULT`;
+`EPD_TUNE_ENABLE 0` leaves out the live tuning (`&epdt`) so the driver always runs on the defaults. Raising `mipi-max-frequency` in the overlay from 1 MHz to
 about 4 MHz shortens the transfers (the controller accepts up to 20 MHz for writes).
 `KORZ_EPD_REFRESH` is switched off by it (its clean-up is replaced by the polish pass).
 
@@ -95,8 +96,8 @@ panel likes without a build per try. Include the bindings and use the behavior i
 What: `EPDT_BLACK`, `_WHITE`, `_POLISH`, `_DELAY`, `_FRAME`, `_BORDER`, `_FLASH`, `_SPI`. Action:
 `EPDT_UP`, `EPDT_DOWN`, `EPDT_DEFAULT`. A change is used from the next screen update. Limits, steps
 and what each setting does to the panel are in `epd_tune_config.h` (copy it to `config/`). The values
-are RAM only: a reset or power-off brings back the Kconfig values and the overlay's SPI clock.
-When you are happy, copy what `EPDT_TYPE` printed into the `CONFIG_KORZ_EPD_FAST_*` values (letters:
+are RAM only: a reset or power-off brings back the `EPD_TUNE_*_DEFAULT` values and the overlay's SPI clock.
+When you are happy, copy what `EPDT_TYPE` printed into the `EPD_TUNE_*_DEFAULT` lines of `epd_tune_config.h` (letters:
 b black, w white, p polish, d delay, f frame, r border, n flash after, s SPI kHz).
 
 ### Caliper status (`CONFIG_KORZ_EPD_CALIPER`, with korz-caliper)
@@ -119,7 +120,9 @@ While calculator mode is on, the whole screen becomes a Casio-style calculator:
   view; an error message replaces the line until the next key.
 
 `&calc CALC_CONV_OPEN` puts the converter window over it: the group on top, then two lines of
-number and unit; the field that has the focus is drawn inverted.
+number and unit; the field that has the focus is drawn inverted. On the group or a unit,
+`CALC_RIGHT` opens a drop-down list on the left (75% x 80% of the screen): names right aligned, the
+selection fixed in the centre band, the unit the other line uses in bold and underlined.
 
 Every key press is one partial refresh of the fields that changed. The sizes are in
 `src/epd_layout.h` (`EPD_CALC_*`); the fonts are in `src/fonts/` (see `NOTICE.md`).

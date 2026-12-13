@@ -25,3 +25,5 @@ DejaVu Sans Mono (Bitstream Vera licence plus public-domain DejaVu changes; free
 embed). Made with: `lv_font_conv --font DejaVuSansMono-Bold.ttf -r 0x20-0x7E --size 23 --bpp 1
 --format lvgl --no-compress --no-kerning --lv-font-name epd_font_calc_big -o epd_font_calc_big.c`
 (and `DejaVuSansMono.ttf --size 20 --lv-font-name epd_font_calc_mid`).
+
+The drop-down list font (`epd_font_calc_list.c`: DejaVu Sans Mono 23 px, same licence and options as above, `--lv-font-name epd_font_calc_list`) is the regular weight of the bold line font.

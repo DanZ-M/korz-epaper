@@ -64,6 +64,7 @@ static lv_obj_t *cal_obj;
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 LV_FONT_DECLARE(epd_font_calc);     /* 8 x 16 pixel font (GNU Unifont), ASCII only */
 LV_FONT_DECLARE(epd_font_calc_big);  /* bold, 14 x 24: the line being edited, converter numbers */
+LV_FONT_DECLARE(epd_font_calc_list); /* the same 23 px, regular weight: the drop-down list */
 LV_FONT_DECLARE(epd_font_calc_mid);  /* 12 x 21: results and the converter group */
 static lv_obj_t *calc_obj;
 #endif
@@ -397,6 +398,19 @@ static struct {
 	bool inv;
 } conv_f[CVW_COUNT];
 
+/* the drop-down list: 5 rows of 31 px in a box on the left, the centre row is the selection */
+#define LIST_X 0
+#define LIST_Y 20                    /* 80% of the height, centred: 20 .. 180 */
+#define LIST_W 150                   /* 75% of the width */
+#define LIST_H 160
+#define LIST_ROWS 5
+#define LIST_ROW_H 31
+static lv_obj_t *list_obj, *list_band;
+static struct {
+	lv_obj_t *label;
+	bool bold;
+} list_row[LIST_ROWS];
+
 static void set_hidden(lv_obj_t *obj, bool hidden)
 {
 	if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) != hidden) {
@@ -457,6 +471,37 @@ static bool conv_update(const struct korz_calc_view *v)
 		changed |= conv_field(CVW_NUM0 + 2 * r, v->conv_txt[r], v->conv_focus == 1 + 2 * r);
 		snprintf(t, sizeof(t), "< %s >", v->conv_unit[r]);
 		changed |= conv_field(CVW_UNIT0 + 2 * r, t, v->conv_focus == 2 + 2 * r);
+	}
+
+	/* the drop-down list: names right aligned, the centre one selected (white on black), the
+	 * unit the other line uses in bold and underlined: it is shown but is skipped */
+	if (v->conv_list != !lv_obj_has_flag(list_obj, LV_OBJ_FLAG_HIDDEN)) {
+		epd_refresh_touch(list_obj);
+		set_hidden(list_obj, !v->conv_list);
+		epd_refresh_touch(list_obj);
+		changed = true;
+	}
+	if (v->conv_list) {
+		for (int k = 0; k < LIST_ROWS; k++) {
+			int i = v->conv_list_sel + k - LIST_ROWS / 2;
+			bool blocked = false;
+
+			if (i < 0 || i >= v->conv_list_n || !korz_calc_get_conv_item(i, t, sizeof(t), &blocked)) {
+				t[0] = '\0';
+			}
+			if (blocked != list_row[k].bold) {
+				list_row[k].bold = blocked;
+				lv_obj_set_style_text_font(list_row[k].label,
+							   blocked ? &epd_font_calc_big : &epd_font_calc_list,
+							   LV_PART_MAIN);
+				lv_obj_set_style_text_decor(list_row[k].label,
+							    blocked ? LV_TEXT_DECOR_UNDERLINE : LV_TEXT_DECOR_NONE,
+							    LV_PART_MAIN);
+				epd_refresh_touch(list_row[k].label);
+				changed = true;
+			}
+			changed |= set_text(list_row[k].label, t);
+		}
 	}
 	return changed;
 }
@@ -699,6 +744,19 @@ static void calc_create(lv_obj_t *screen)
 	conv_make(CVW_UNIT1, 142, 26, &epd_font_calc, LV_TEXT_ALIGN_CENTER);
 	conv_hint = calc_label(conv_obj, &epd_font_calc, LV_TEXT_ALIGN_CENTER, 0, 180, EPD_CALC_W, false);
 	lv_label_set_text(conv_hint, "EXE use   SEND type");
+
+	list_obj = calc_box(conv_obj, LIST_X, LIST_Y, LIST_W, LIST_H, false);
+	lv_obj_set_style_border_width(list_obj, 2, LV_PART_MAIN);
+	lv_obj_set_style_border_color(list_obj, lv_color_black(), LV_PART_MAIN);
+	list_band = calc_box(list_obj, 0, (LIST_ROWS / 2) * LIST_ROW_H, LIST_W - 4, LIST_ROW_H, true);
+	for (int k = 0; k < LIST_ROWS; k++) {
+		int32_t lh = lv_font_get_line_height(&epd_font_calc_list);
+
+		list_row[k].label = calc_label(list_obj, &epd_font_calc_list, LV_TEXT_ALIGN_RIGHT, 0,
+					       k * LIST_ROW_H + (LIST_ROW_H - lh) / 2, LIST_W - 4 - 8,
+					       k == LIST_ROWS / 2);
+	}
+	lv_obj_add_flag(list_obj, LV_OBJ_FLAG_HIDDEN);
 	lv_obj_add_flag(conv_obj, LV_OBJ_FLAG_HIDDEN);
 }
 #endif
