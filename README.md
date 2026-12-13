@@ -100,6 +100,29 @@ are RAM only: a reset or power-off brings back the `EPD_TUNE_*_DEFAULT` values a
 When you are happy, copy what `EPDT_TYPE` printed into the `EPD_TUNE_*_DEFAULT` lines of `epd_tune_config.h` (letters:
 b black, w white, p polish, d delay, f frame, r border, n flash after, s SPI kHz).
 
+### Desk buddy (`CONFIG_KORZ_EPD_BUDDY`, values in `config/buddy_config.h`)
+
+After a quiet time the screen shows eyes (white rounded shapes on black, drawn with LVGL, no bitmaps):
+
+| Quiet time (defaults) | What the screen does |
+|---|---|
+| 0 - 5 min | the normal screen |
+| 5 min, 30 s | wandering eyes: look around, blink now and then |
+| then 60 s | sleepy, then closed eyes with a `zZ` |
+| 6.5 min on | black, resting |
+
+Movement of the dongle (korz-imu calls `korz_buddy_motion()`) wakes the eyes with surprise for 2 s, then
+random moods for 10 s, then the normal screen. A key press counts as activity; ESC, any key
+(`BUDDY_ANY_KEY_INTERRUPTS`) or the interrupt layer becoming active (`BUDDY_INTERRUPT_LAYER`, the mouse
+layer by default) bring the normal screen back at once. The calculator blocks the eyes while it is on.
+
+Keys (keymap: `#include <dt-bindings/korz/buddy.h>` and `#include <behaviors/buddy.dtsi>`):
+`&buddy BUDDY_MOOD` (eyes with the next mood: neutral, happy, tired, surprised, wide, sleepy; after the last
+one the normal screen), `BUDDY_OFF`, `BUDDY_ON`, `BUDDY_TOGGLE` (no eyes on their own).
+
+Pacing: every pose is one partial refresh, so a new picture is never drawn sooner than
+`BUDDY_MIN_FRAME_MS` (800 ms). The state machine (`src/buddy_core.c`) is plain C, tested with `sh tests/run.sh`.
+
 ### Caliper status (`CONFIG_KORZ_EPD_CALIPER`, with korz-caliper)
 
 A small caliper between the two halves. Nothing while the bridge is off (`&cal CAL_ONOFF`); dotted

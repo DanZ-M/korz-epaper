@@ -50,6 +50,9 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/split/transport/central.h>
 #endif
 #include "epd_refresh.h"
+#if IS_ENABLED(CONFIG_KORZ_EPD_BUDDY)
+void epd_buddy_create(lv_obj_t *screen);
+#endif
 
 static lv_obj_t *battery_obj;
 static lv_obj_t *output_obj;
@@ -846,7 +849,10 @@ lv_obj_t *zmk_display_status_screen(void)
 	lv_obj_add_flag(cal_obj, LV_OBJ_FLAG_HIDDEN);
 #endif
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
-	calc_create(screen); /* last: drawn over the sphere when shown */
+	calc_create(screen); /* drawn over the sphere when shown */
+#endif
+#if IS_ENABLED(CONFIG_KORZ_EPD_BUDDY)
+	epd_buddy_create(screen); /* last: the eyes are drawn over everything */
 #endif
 
 	/* the pictures first (the sizes are needed to place them), then the places */

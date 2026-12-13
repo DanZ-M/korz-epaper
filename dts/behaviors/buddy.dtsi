@@ -1,0 +1,11 @@
+/* korz-epaper: &buddy BUDDY_MOOD ...  (needs #include <dt-bindings/korz/buddy.h>) */
+/ {
+    behaviors {
+        /omit-if-no-ref/
+        buddy: buddy {
+            compatible = "korz,behavior-buddy";
+            #binding-cells = <1>;
+            display-name = "Desk buddy";
+        };
+    };
+};

@@ -1,0 +1,9 @@
+description: korz-epaper desk buddy (eyes) command
+
+compatible: "korz,behavior-buddy"
+
+include: one_param.yaml
+
+properties:
+  "#binding-cells":
+    const: 1
