@@ -21,6 +21,9 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 #include <korz/calc.h>
 #endif
+#if IS_ENABLED(CONFIG_KORZ_IMU)
+#include <korz/imu.h> /* the dongle moved: wake the eyes (the display flip follows in a later build) */
+#endif
 
 #include "buddy_core.h"
 #include "buddy_defaults.h"
@@ -169,6 +172,9 @@ static int buddy_listener(const zmk_event_t *eh)
 	const struct zmk_position_state_changed *pos = as_zmk_position_state_changed(eh);
 	const struct zmk_keycode_state_changed *kc = as_zmk_keycode_state_changed(eh);
 	const struct zmk_layer_state_changed *ly = as_zmk_layer_state_changed(eh);
+#if IS_ENABLED(CONFIG_KORZ_IMU)
+	const struct korz_imu_changed *im = as_korz_imu_changed(eh);
+#endif
 
 	k_mutex_lock(&bud_lock, K_FOREVER);
 	if (pos != NULL) {
@@ -185,6 +191,13 @@ static int buddy_listener(const zmk_event_t *eh)
 			buddy_interrupt(&bud, now);
 		}
 	}
+#if IS_ENABLED(CONFIG_KORZ_IMU)
+	else if (im != NULL) {
+		if (im->type == KORZ_IMU_MOTION) {
+			buddy_motion(&bud, now);
+		}
+	}
+#endif
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 	else {
 		struct korz_calc_view v;
@@ -204,6 +217,9 @@ ZMK_SUBSCRIPTION(epd_buddy, zmk_keycode_state_changed);
 ZMK_SUBSCRIPTION(epd_buddy, zmk_layer_state_changed);
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 ZMK_SUBSCRIPTION(epd_buddy, korz_calc_changed);
+#endif
+#if IS_ENABLED(CONFIG_KORZ_IMU)
+ZMK_SUBSCRIPTION(epd_buddy, korz_imu_changed);
 #endif
 
 void korz_buddy_motion(void)
