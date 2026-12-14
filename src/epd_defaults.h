@@ -37,6 +37,12 @@
 #define EPD_TUNE_FLASH_DEFAULT 60
 #endif
 
+/* every this-many fast updates the quiet-time polish covers the whole panel (static icons get
+   driven back to full black/white, no flash). Needs polish > 0. 0 = never */
+#ifndef EPD_TUNE_SWEEP_DEFAULT
+#define EPD_TUNE_SWEEP_DEFAULT 8
+#endif
+
 #if EPD_TUNE_BLACK_DEFAULT < 1 || EPD_TUNE_BLACK_DEFAULT > 60 || EPD_TUNE_WHITE_DEFAULT < 1 || \
 	EPD_TUNE_WHITE_DEFAULT > 60
 #error "epd_tune_config.h: EPD_TUNE_BLACK_DEFAULT / WHITE_DEFAULT must be 1..60"
@@ -52,6 +58,9 @@
 #endif
 #if EPD_TUNE_BORDER_DEFAULT < 0 || EPD_TUNE_BORDER_DEFAULT > 0xFF
 #error "epd_tune_config.h: EPD_TUNE_BORDER_DEFAULT must be 0..0xFF"
+#endif
+#if EPD_TUNE_SWEEP_DEFAULT < 0 || EPD_TUNE_SWEEP_DEFAULT > 1000
+#error "epd_tune_config.h: EPD_TUNE_SWEEP_DEFAULT must be 0..1000"
 #endif
 #if EPD_TUNE_FLASH_DEFAULT < 0 || EPD_TUNE_FLASH_DEFAULT > 100000
 #error "epd_tune_config.h: EPD_TUNE_FLASH_DEFAULT must be 0..100000"
