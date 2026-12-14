@@ -62,7 +62,6 @@ struct fast_data {
 	bool blanked;       /* between blanking_on and blanking_off */
 	bool pending;       /* something was written since the last commit */
 	bool failed;
-uint32_t since_sweep; /* fast updates since the last whole-panel polish */
 };
 
 static const struct device *g_dev; /* the one display, for the tuning keys */
@@ -172,10 +171,6 @@ static void commit(const struct device *dev)
 			d->epd.last.pixels, d->epd.last.box.p0, d->epd.last.box.p1,
 			d->epd.last.box.c0, d->epd.last.box.c1, d->epd.last.scans,
 			d->epd.last.bytes, d->epd.last.ms);
-if (EPD_TUNE_SWEEP_DEFAULT && ++d->since_sweep >= EPD_TUNE_SWEEP_DEFAULT) {
-d->since_sweep = 0;
-epd_polish_all(&d->epd);
-}
 	}
 	k_work_reschedule(&d->idle_work, K_MSEC(d->tv[T_DELAY]));
 }

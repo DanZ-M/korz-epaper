@@ -53,6 +53,15 @@
 #ifndef BUDDY_BLINK_MAX_MS
 #define BUDDY_BLINK_MAX_MS 6000
 #endif
+#ifndef BUDDY_INVERT
+#define BUDDY_INVERT 1
+#endif
+#ifndef BUDDY_EYE_SHADE
+#define BUDDY_EYE_SHADE 255
+#endif
+#ifndef BUDDY_BG_SHADE
+#define BUDDY_BG_SHADE 0
+#endif
 #ifndef BUDDY_EYE_W
 #define BUDDY_EYE_W 64
 #endif
@@ -71,6 +80,9 @@
 
 #if BUDDY_LOOK_MIN_MS > BUDDY_LOOK_MAX_MS || BUDDY_BLINK_MIN_MS > BUDDY_BLINK_MAX_MS
 #error "buddy_config.h: a MIN is larger than its MAX"
+#endif
+#if BUDDY_EYE_SHADE < 0 || BUDDY_EYE_SHADE > 255 || BUDDY_BG_SHADE < 0 || BUDDY_BG_SHADE > 255
+#error "buddy_config.h: a shade is 0..255"
 #endif
 #if BUDDY_EYE_W * 2 + BUDDY_EYE_GAP > 192 || BUDDY_EYE_H > 150
 #error "buddy_config.h: the eyes do not fit on the 200 x 200 screen"

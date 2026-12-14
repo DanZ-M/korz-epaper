@@ -94,8 +94,6 @@ int epd_commit(struct epd *e);
 /* Extra scans over the area that changed, so blacks and whites reach full depth. Stops early when
  * io.should_abort() says so. Does nothing while the picture has uncommitted changes. */
 int epd_polish(struct epd *e);
-/* the next polish covers the whole panel, static pixels included */
-void epd_polish_all(struct epd *e);
 bool epd_polish_pending(const struct epd *e);
 
 /* The stock flashing full refresh of the whole picture. */

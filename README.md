@@ -102,7 +102,7 @@ b black, w white, p polish, d delay, f frame, r border, n flash after, s SPI kHz
 
 ### Desk buddy (`CONFIG_KORZ_EPD_BUDDY`, values in `config/buddy_config.h`)
 
-After a quiet time the screen shows eyes (white rounded shapes on black, drawn with LVGL, no bitmaps):
+After a quiet time the screen shows eyes (rounded shapes drawn with LVGL, no bitmaps; `BUDDY_INVERT 1` = dark eyes on a light screen, `0` = light on dark; `BUDDY_EYE_SHADE`/`BUDDY_BG_SHADE` 0..255 set the greys, which a 1-bit panel rounds to black or white; the resting screen uses the background shade):
 
 | Quiet time (defaults) | What the screen does |
 |---|---|

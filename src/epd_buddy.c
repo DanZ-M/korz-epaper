@@ -53,12 +53,16 @@ static void show(lv_obj_t *o, bool on)
 	}
 }
 
+#define SHADE(v) ((BUDDY_INVERT) ? 255 - (v) : (v))
+#define EYE_COLOR lv_color_make(SHADE(BUDDY_EYE_SHADE), SHADE(BUDDY_EYE_SHADE), SHADE(BUDDY_EYE_SHADE))
+#define BG_COLOR lv_color_make(SHADE(BUDDY_BG_SHADE), SHADE(BUDDY_BG_SHADE), SHADE(BUDDY_BG_SHADE))
+
 static lv_obj_t *shape(lv_obj_t *screen, bool white)
 {
 	lv_obj_t *o = lv_obj_create(screen);
 
 	lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-	lv_obj_set_style_bg_color(o, white ? lv_color_white() : lv_color_black(), LV_PART_MAIN);
+	lv_obj_set_style_bg_color(o, white ? EYE_COLOR : BG_COLOR, LV_PART_MAIN);
 	lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
 	lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
 	lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
@@ -82,14 +86,14 @@ static void draw_eyes(const struct buddy_pose *p)
 		lv_obj_set_style_radius(eye[i], r, LV_PART_MAIN);
 		show(eye[i], true);
 
-		/* a lid: black over the top of the eye */
+		/* a lid: screen colour over the top of the eye */
 		if (p->lid_top > 0) {
 			lv_obj_set_size(lid[i], p->w + 8, p->lid_top + 4);
 			lv_obj_set_pos(lid[i], x - 4, y - 4);
 		}
 		show(lid[i], p->lid_top > 0);
 
-		/* happy: a black arch eats the bottom of the eye, leaving ^ */
+		/* happy: a screen-coloured arch eats the bottom of the eye, leaving ^ */
 		if (p->happy) {
 			lv_obj_set_size(smile[i], p->w + 24, p->h * 8 / 10);
 			lv_obj_set_pos(smile[i], x - 12, y + p->h / 2);
@@ -240,7 +244,7 @@ void epd_buddy_create(lv_obj_t *screen)
 	zlabel = lv_label_create(screen);
 	lv_label_set_text(zlabel, "zZ");
 	lv_obj_set_style_text_font(zlabel, &epd_font_calc_mid, LV_PART_MAIN);
-	lv_obj_set_style_text_color(zlabel, lv_color_white(), LV_PART_MAIN);
+	lv_obj_set_style_text_color(zlabel, EYE_COLOR, LV_PART_MAIN);
 	lv_obj_add_flag(zlabel, LV_OBJ_FLAG_HIDDEN);
 
 	k_mutex_lock(&bud_lock, K_FOREVER);

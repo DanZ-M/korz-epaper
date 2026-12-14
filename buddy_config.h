@@ -34,6 +34,13 @@
 #define BUDDY_BLINK_MIN_MS        2500 /* a blink every ... */
 #define BUDDY_BLINK_MAX_MS        6000 /* ... to ...        */
 
+/* colours. Shades are 0 (black) to 255 (white), written for the normal look: light eyes on a dark screen.
+ * BUDDY_INVERT 1 swaps them (dark eyes on a light screen), the usual choice for e-paper. A mid grey only
+ * shows as grey if the panel driver draws greys; a 1-bit panel turns it into black or white. */
+#define BUDDY_INVERT              1    /* 0: light eyes on dark (OLED); 1: dark eyes on light (e-paper) */
+#define BUDDY_EYE_SHADE           255  /* the eyes (and the zZ)                                     */
+#define BUDDY_BG_SHADE            0    /* the screen behind them (also the lids and the smile)      */
+
 /* the eyes, in pixels on the 200 x 200 screen */
 #define BUDDY_EYE_W               64
 #define BUDDY_EYE_H               72

@@ -589,13 +589,6 @@ int epd_polish(struct epd *e)
 	return 0;
 }
 
-void epd_polish_all(struct epd *e)
-{
-if (e->panel_known) {
-e->polish = FULL;
-}
-}
-
 bool epd_flash_due(const struct epd *e, unsigned int after_updates)
 {
 	return after_updates && e->panel_known && e->updates_since_flash >= after_updates;
