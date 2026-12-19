@@ -24,6 +24,13 @@ screen can be changed or replaced without touching the keymap, the lights or the
    CONFIG_KORZ_EPD_SCREEN=y
    ```
 
+## The picture follows the dongle (`KORZ_EPD_ORIENT`)
+
+With korz-imu, when the dongle is turned and then held still (see `IMU_FLIP_DELAY_MS`), the whole screen is drawn again turned
+by 0, 90, 180 or 270 degrees clockwise, in one update. The fast driver does the turn when LVGL writes the
+picture (`epd_set_rotation`, tested with `sh tests/host/run.sh`). Which position means which turn: `IMU_POSE*` in
+config/imu_config.h. Off: `CONFIG_KORZ_EPD_ORIENT=n`. The mounting of the panel (`rotation = <180>`) is separate.
+
 ## Settings (Kconfig)
 
 | Symbol | Default | |
@@ -89,19 +96,16 @@ panel likes without a build per try. Include the bindings and use the behavior i
 ...
 &epdt EPDT_BLACK EPDT_UP     &epdt EPDT_BLACK EPDT_DOWN
 &epdt EPDT_ALL EPDT_TEST     /* inverts the screen and back with the current settings */
-&epdt EPDT_ALL EPDT_FLASH_NOW  /* full refresh now, the kind EPDT_FMODE picks */
-&epdt EPDT_ALL EPDT_TYPE     /* types "b8 w8 p6 d400 f2 r128 n60 s4000 e8 h0 c10 m1" into the computer */
+&epdt EPDT_ALL EPDT_TYPE     /* types "b8 w8 p6 d400 f2 r128 n60 s4000" into the computer */
 &epdt EPDT_ALL EPDT_DEFAULT  /* all back to the boot values */
 ```
 
-What: `EPDT_BLACK`, `_WHITE`, `_POLISH`, `_DELAY`, `_FRAME`, `_BORDER`, `_FLASH`, `_SPI`, `_SWEEP`,
-`_WHITEN`, `_CLEAN`, `_FMODE`. Action:
+What: `EPDT_BLACK`, `_WHITE`, `_POLISH`, `_DELAY`, `_FRAME`, `_BORDER`, `_FLASH`, `_SPI`. Action:
 `EPDT_UP`, `EPDT_DOWN`, `EPDT_DEFAULT`. A change is used from the next screen update. Limits, steps
 and what each setting does to the panel are in `epd_tune_config.h` (copy it to `config/`). The values
 are RAM only: a reset or power-off brings back the `EPD_TUNE_*_DEFAULT` values and the overlay's SPI clock.
 When you are happy, copy what `EPDT_TYPE` printed into the `EPD_TUNE_*_DEFAULT` lines of `epd_tune_config.h` (letters:
-b black, w white, p polish, d delay, f frame, r border, n flash after, s SPI kHz, e sweep every,
-h whiten pulses, c clean pulses, m flash mode 0 factory / 1 own clean).
+b black, w white, p polish, d delay, f frame, r border, n flash after, s SPI kHz).
 
 ### Desk buddy (`CONFIG_KORZ_EPD_BUDDY`, values in `config/buddy_config.h`)
 

@@ -538,105 +538,6 @@ static void print_estimates(unsigned khz)
 	free(r);
 }
 
-/* a random picture over the whole panel, committed */
-static void fill_random(struct rig *r)
-{
-	static uint8_t buf[EPD_W * 8];
-
-	for (int pg = 0; pg < EPD_PAGES; pg++) {
-		for (int i = 0; i < EPD_W; i++) {
-			buf[i] = (uint8_t)rand();
-		}
-		epd_write(&r->e, 0, pg * 8, EPD_W, 8, buf);
-	}
-	CHECK(epd_commit(&r->e) == 0, "drive");
-}
-
-static void test_sweep_whiten_clean(bool rot)
-{
-	struct rig *r = rig_new(rot, 4, 4, 3, 4000);
-	unsigned wrong = 0;
-
-	printf("sweep, whitener, own clean (rot %d)\n", rot);
-	epd_commit(&r->e); /* first flash */
-	fill_random(r);
-	epd_polish(&r->e);
-
-	/* sweep: the next polish covers every pixel, toward its own colour */
-	epd_polish_all(&r->e);
-	CHECK(epd_polish_pending(&r->e), "sweep pending");
-	fake_clear_pulses(&r->f);
-	CHECK(epd_polish(&r->e) == 0, "sweep polish");
-	for (int p = 0; p < EPD_PAGES; p++) {
-		for (int c = 0; c < EPD_W; c++) {
-			for (int bit = 0; bit < 8; bit++) {
-				int pix = phys(&r->e, p, c, bit);
-				bool white = (r->e.target[p * EPD_W + c] >> bit) & 1;
-
-				wrong += r->f.pulse_w[pix] != (white ? 3 : 0) ||
-					 r->f.pulse_b[pix] != (white ? 0 : 3);
-			}
-		}
-	}
-	CHECK(wrong == 0, "sweep: %u pixels with the wrong pulses", wrong);
-	check_planes_zero(r, "after sweep");
-
-	/* whitener: white pixels only, whole panel, pending after a drive */
-	CHECK(epd_whiten_pending(&r->e), "whiten pending after the drive");
-	fake_clear_pulses(&r->f);
-	CHECK(epd_whiten(&r->e, 2) == 0, "whiten");
-	wrong = 0;
-	for (int p = 0; p < EPD_PAGES; p++) {
-		for (int c = 0; c < EPD_W; c++) {
-			for (int bit = 0; bit < 8; bit++) {
-				int pix = phys(&r->e, p, c, bit);
-				bool white = (r->e.target[p * EPD_W + c] >> bit) & 1;
-
-				wrong += r->f.pulse_w[pix] != (white ? 2 : 0) || r->f.pulse_b[pix] != 0;
-			}
-		}
-	}
-	CHECK(wrong == 0, "whiten: %u pixels with the wrong pulses", wrong);
-	CHECK(!epd_whiten_pending(&r->e), "whiten done");
-	check_planes_zero(r, "after whiten");
-	check_no_errors(r, "whiten");
-
-	/* an aborted whitener stays pending; 0 pulses just clears it */
-	fill_random(r);
-	abort_after_n = true;
-	abort_count = 1;
-	CHECK(epd_whiten(&r->e, 5) == 0 && epd_whiten_pending(&r->e), "aborted whiten pending");
-	check_planes_zero(r, "after aborted whiten");
-	abort_after_n = false;
-	CHECK(epd_whiten(&r->e, 0) == 0 && !epd_whiten_pending(&r->e), "0 = off");
-
-	/* own clean: every pixel driven the same number of scans each way, picture unchanged */
-	uint8_t before[EPD_PLANE];
-
-	memcpy(before, r->e.shown, sizeof(before));
-	r->e.updates_since_flash = 7;
-	unsigned flashes = r->f.flashes;
-
-	fake_clear_pulses(&r->f);
-	CHECK(epd_clean(&r->e, 6) == 0, "clean");
-	wrong = 0;
-	for (int i = 0; i < F_PIXELS; i++) {
-		wrong += r->f.pulse_w[i] != 6 || r->f.pulse_b[i] != 6;
-	}
-	CHECK(wrong == 0, "clean: %u pixels not driven 6 each way", wrong);
-	CHECK(r->f.flashes == flashes, "clean does not use the factory flash");
-	CHECK(r->e.updates_since_flash == 0, "clean resets the flash counter");
-	CHECK(!memcmp(before, r->e.shown, sizeof(before)), "clean keeps the picture");
-	check_planes_zero(r, "after clean");
-	check_no_errors(r, "clean");
-
-	/* clean on a panel never refreshed falls back to the factory flash */
-	epd_lost(&r->e);
-	flashes = r->f.flashes;
-	CHECK(epd_clean(&r->e, 6) == 0 && r->f.flashes == flashes + 1, "clean falls back to flash");
-	free(r);
-}
-
 int main(void)
 {
 	srand(12345);
@@ -648,7 +549,6 @@ int main(void)
 		test_single_drive(rot, 3, 12);
 		test_single_drive(rot, 24, 1);
 		test_polish(rot);
-		test_sweep_whiten_clean(rot);
 		test_fuzz(rot, 8, 8);
 		test_fuzz(rot, 2, 7);
 	}

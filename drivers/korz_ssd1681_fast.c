@@ -47,11 +47,7 @@ struct fast_config {
 	uint8_t tssv;
 };
 
-/* same order and numbers as EPDT_* in dt-bindings/korz/epd_tune.h */
-enum {
-	T_BLACK, T_WHITE, T_POLISH, T_DELAY, T_FRAME, T_BORDER, T_FLASH, T_SPI,
-	T_SWEEP, T_WHITEN, T_CLEAN, T_FMODE, T_COUNT
-};
+enum { T_BLACK, T_WHITE, T_POLISH, T_DELAY, T_FRAME, T_BORDER, T_FLASH, T_SPI, T_COUNT };
 
 struct fast_data {
 	struct epd epd;
@@ -66,7 +62,6 @@ struct fast_data {
 	bool blanked;       /* between blanking_on and blanking_off */
 	bool pending;       /* something was written since the last commit */
 	bool failed;
-	uint32_t since_sweep; /* fast updates since the last whole-panel polish */
 };
 
 static const struct device *g_dev; /* the one display, for the tuning keys */
@@ -145,22 +140,6 @@ static void apply_settings(struct fast_data *d)
 	}
 }
 
-/* the periodic (or asked for) full refresh: own clean or the factory flash; caller holds the lock */
-static int full_refresh(struct fast_data *d)
-{
-	int err;
-	bool own = d->epd.panel_known && d->tv[T_FMODE] == 1;
-
-	err = own ? epd_clean(&d->epd, (int)d->tv[T_CLEAN]) : epd_flash(&d->epd);
-	if (err) {
-		note_failure(d, err, own ? "clean" : "full refresh");
-		return err;
-	}
-	d->since_sweep = 0;
-	LOG_INF("epd %s %u ms", own ? "clean" : "flash", d->epd.last.ms);
-	return 0;
-}
-
 /* send what changed; caller holds the lock */
 static void commit(const struct device *dev)
 {
@@ -176,9 +155,12 @@ static void commit(const struct device *dev)
 	atomic_set(&d->busy_flag, 0);
 
 	if (!d->epd.panel_known || epd_flash_due(&d->epd, (unsigned int)d->tv[T_FLASH])) {
-		if (full_refresh(d)) {
+		err = epd_flash(&d->epd);
+		if (err) {
+			note_failure(d, err, "full refresh");
 			return;
 		}
+		LOG_INF("epd flash %u ms", d->epd.last.ms);
 	} else {
 		err = epd_commit(&d->epd);
 		if (err) {
@@ -189,10 +171,6 @@ static void commit(const struct device *dev)
 			d->epd.last.pixels, d->epd.last.box.p0, d->epd.last.box.p1,
 			d->epd.last.box.c0, d->epd.last.box.c1, d->epd.last.scans,
 			d->epd.last.bytes, d->epd.last.ms);
-		if (d->tv[T_SWEEP] && ++d->since_sweep >= (uint32_t)d->tv[T_SWEEP]) {
-			d->since_sweep = 0;
-			epd_polish_all(&d->epd);
-		}
 	}
 	k_work_reschedule(&d->idle_work, K_MSEC(d->tv[T_DELAY]));
 }
@@ -212,14 +190,7 @@ static void idle_fn(struct k_work *work)
 			LOG_INF("epd polish %u scans, %u ms", d->epd.last.scans, d->epd.last.ms);
 		}
 	}
-	if (!err && !epd_polish_pending(&d->epd) && epd_whiten_pending(&d->epd)) {
-		atomic_set(&d->busy_flag, 0);
-		err = epd_whiten(&d->epd, (int)d->tv[T_WHITEN]);
-		if (!err && d->epd.last.scans) {
-			LOG_INF("epd whiten %u scans, %u ms", d->epd.last.scans, d->epd.last.ms);
-		}
-	}
-	if (!err && !epd_polish_pending(&d->epd) && !epd_whiten_pending(&d->epd)) {
+	if (!err && !epd_polish_pending(&d->epd)) {
 		err = epd_power_off(&d->epd);
 	}
 	if (err) {
@@ -346,10 +317,6 @@ static int fast_init(const struct device *dev)
 	d->boot[T_BORDER] = EPD_TUNE_BORDER_DEFAULT;
 	d->boot[T_FLASH] = EPD_TUNE_FLASH_DEFAULT;
 	d->boot[T_SPI] = (int32_t)(cfg->dbi_config.config.frequency / 1000U);
-	d->boot[T_SWEEP] = EPD_TUNE_SWEEP_DEFAULT;
-	d->boot[T_WHITEN] = EPD_TUNE_WHITEN_DEFAULT;
-	d->boot[T_CLEAN] = EPD_TUNE_CLEAN_DEFAULT;
-	d->boot[T_FMODE] = EPD_TUNE_FMODE_DEFAULT;
 	memcpy(d->tv, d->boot, sizeof(d->tv));
 	g_dev = dev;
 	k_mutex_init(&d->lock);
@@ -362,11 +329,9 @@ static int fast_init(const struct device *dev)
 		return err;
 	}
 	k_msleep(RESET_MS);
-	LOG_INF("fast SSD1681: black %d white %d polish %d, flash after %d updates (mode %d), "
-		"sweep %d, whiten %d, SPI max %u Hz",
-		ec.black_pulses, ec.white_pulses, ec.polish_pulses, EPD_TUNE_FLASH_DEFAULT,
-		EPD_TUNE_FMODE_DEFAULT, EPD_TUNE_SWEEP_DEFAULT, EPD_TUNE_WHITEN_DEFAULT,
-		(unsigned int)cfg->dbi_config.config.frequency);
+	LOG_INF("fast SSD1681: black %d white %d polish %d, flash after %d updates, SPI max %u Hz",
+		ec.black_pulses, ec.white_pulses, ec.polish_pulses,
+		EPD_TUNE_FLASH_DEFAULT, (unsigned int)cfg->dbi_config.config.frequency);
 	/* the settings in the log of every update are the live ones, see epd_tune_config.h */
 	return 0;
 }
@@ -407,21 +372,6 @@ static int fast_init(const struct device *dev)
 #define EPD_TUNE_FLASH_MAX 1000
 #define EPD_TUNE_FLASH_STEP 10
 #endif
-#ifndef EPD_TUNE_SWEEP_MIN
-#define EPD_TUNE_SWEEP_MIN 0
-#define EPD_TUNE_SWEEP_MAX 200
-#define EPD_TUNE_SWEEP_STEP 1
-#endif
-#ifndef EPD_TUNE_WHITEN_MIN
-#define EPD_TUNE_WHITEN_MIN 0
-#define EPD_TUNE_WHITEN_MAX 40
-#define EPD_TUNE_WHITEN_STEP 1
-#endif
-#ifndef EPD_TUNE_CLEAN_MIN
-#define EPD_TUNE_CLEAN_MIN 1
-#define EPD_TUNE_CLEAN_MAX 60
-#define EPD_TUNE_CLEAN_STEP 1
-#endif
 #ifndef EPD_TUNE_BORDER_LIST
 #define EPD_TUNE_BORDER_LIST 0x00, 0x01, 0x02, 0x03, 0x05, 0x3C, 0x40, 0x70, 0x80, 0xC0
 #endif
@@ -451,11 +401,6 @@ static const struct tunable tun[T_COUNT] = {
 	[T_BORDER] = {'r', "border", 0, 0, 0, border_list, ARRAY_SIZE(border_list)},
 	[T_FLASH] = {'n', "flash after", EPD_TUNE_FLASH_MIN, EPD_TUNE_FLASH_MAX, EPD_TUNE_FLASH_STEP},
 	[T_SPI] = {'s', "spi kHz", 0, 0, 0, spi_list, ARRAY_SIZE(spi_list)},
-	[T_SWEEP] = {'e', "sweep every", EPD_TUNE_SWEEP_MIN, EPD_TUNE_SWEEP_MAX, EPD_TUNE_SWEEP_STEP},
-	[T_WHITEN] = {'h', "whiten pulses", EPD_TUNE_WHITEN_MIN, EPD_TUNE_WHITEN_MAX,
-		      EPD_TUNE_WHITEN_STEP},
-	[T_CLEAN] = {'c', "clean pulses", EPD_TUNE_CLEAN_MIN, EPD_TUNE_CLEAN_MAX, EPD_TUNE_CLEAN_STEP},
-	[T_FMODE] = {'m', "flash mode (0 factory, 1 own clean)", 0, 1, 1},
 };
 
 static int32_t step_value(const struct tunable *t, int32_t cur, bool up)
@@ -526,7 +471,7 @@ static void type_text(const char *s)
 	k_work_reschedule(&type_work, K_NO_WAIT);
 }
 
-static atomic_t job; /* 0 none, else EPDT_TYPE / EPDT_TEST / EPDT_FLASH_NOW */
+static atomic_t job; /* 0 none, else EPDT_TYPE / EPDT_TEST */
 
 static void job_fn(struct k_work *work)
 {
@@ -552,14 +497,6 @@ static void job_fn(struct k_work *work)
 			commit(dev);
 		}
 		k_mutex_unlock(&d->lock);
-	} else if (what == EPDT_FLASH_NOW) {
-		k_mutex_lock(&d->lock, K_FOREVER);
-		commit(dev); /* bring anything waiting onto the panel first */
-		apply_settings(d);
-		if (!full_refresh(d)) {
-			epd_power_off(&d->epd);
-		}
-		k_mutex_unlock(&d->lock);
 	}
 }
 
@@ -577,7 +514,7 @@ int korz_epd_tune(uint8_t what, uint8_t action)
 			memcpy(d->tv, d->boot, sizeof(d->tv));
 			d->tv_dirty = true;
 			LOG_INF("epdt: all settings back to the boot values");
-		} else if (action == EPDT_TYPE || action == EPDT_TEST || action == EPDT_FLASH_NOW) {
+		} else if (action == EPDT_TYPE || action == EPDT_TEST) {
 			atomic_set(&job, action);
 			k_work_submit(&job_work);
 		} else {
@@ -649,3 +586,22 @@ static DEVICE_API(display, fast_api) = {
 			      CONFIG_DISPLAY_INIT_PRIORITY, &fast_api)
 
 DT_INST_FOREACH_STATUS_OKAY(FAST_DEFINE)
+
+/* Turn the picture (0, 90, 180, 270 degrees clockwise) for what LVGL writes next; the caller redraws
+ * the whole screen afterwards (src/epd_orient.c). The mounting set by rotation = <180> in the
+ * devicetree stays as it is: this turns the picture on top of it. */
+#if DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT)
+int korz_epd_set_rotation(int degrees)
+{
+	const struct device *dev = DEVICE_DT_INST_GET(0);
+	struct fast_data *d = dev->data;
+
+	if (!device_is_ready(dev)) {
+		return -ENODEV;
+	}
+	k_mutex_lock(&d->lock, K_FOREVER);
+	epd_set_rotation(&d->epd, degrees);
+	k_mutex_unlock(&d->lock);
+	return 0;
+}
+#endif

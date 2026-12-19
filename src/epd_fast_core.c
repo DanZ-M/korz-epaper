@@ -201,7 +201,6 @@ enum scan_kind {
 	K_ZERO,  /* both planes zero: every pixel holds */
 	K_DIFF,  /* the pixels that differ from the panel */
 	K_ALL,   /* every pixel of the box, toward its own colour (polish) */
-	K_INV,   /* every pixel of the box, toward the opposite colour (first half of the clean) */
 	K_IMAGE, /* the picture itself, for the full refresh */
 };
 
@@ -227,10 +226,6 @@ static uint8_t plane_byte(const struct epd *e, const struct scan *s, int p, int 
 	uint8_t t = e->target[idx];
 	uint8_t d;
 
-	if (s->kind == K_INV) {
-		t = (uint8_t)~t; /* drive toward the opposite of the picture */
-	}
-
 	if (s->kind == K_ZERO) {
 		return 0;
 	}
@@ -243,7 +238,7 @@ static uint8_t plane_byte(const struct epd *e, const struct scan *s, int p, int 
 	if (black_plane ? !s->black : !s->white) {
 		return 0;
 	}
-	d = (s->kind == K_ALL || s->kind == K_INV) ? 0xFF : (uint8_t)(t ^ e->shown[idx]);
+	d = s->kind == K_ALL ? 0xFF : (uint8_t)(t ^ e->shown[idx]);
 	d = black_plane ? (uint8_t)(d & ~t) : (uint8_t)(d & t);
 	return e->cfg.rotated180 ? rev8(d) : d;
 }
@@ -449,7 +444,6 @@ void epd_lost(struct epd *e)
 	e->analog_on = false;
 	e->ram = FULL;
 	e->polish = EMPTY;
-	e->whiten_pending = false;
 }
 
 void epd_reconfigure(struct epd *e)
@@ -471,10 +465,45 @@ int epd_write(struct epd *e, int x, int y, int w, int h, const uint8_t *buf)
 	    (y % 8) || (h % 8)) {
 		return -EINVAL;
 	}
+	if (e->rot == 0) {
+		for (int p = 0; p < h / 8; p++) {
+			memcpy(&e->target[(y / 8 + p) * EPD_W + x], &buf[p * w], (size_t)w);
+		}
+		return 0;
+	}
+	/* turned: move the pixels one by one (the panel is square, so nothing falls outside) */
 	for (int p = 0; p < h / 8; p++) {
-		memcpy(&e->target[(y / 8 + p) * EPD_W + x], &buf[p * w], (size_t)w);
+		for (int c = 0; c < w; c++) {
+			uint8_t b = buf[p * w + c];
+
+			for (int bit = 0; bit < 8; bit++) {
+				int px = x + c, py = y + p * 8 + bit, X, Y;
+				bool white = (b >> (7 - bit)) & 1;
+				uint8_t *t;
+				uint8_t m;
+
+				if (e->rot == 1) { /* 90 clockwise: the top left corner goes to the top right */
+					X = EPD_W - 1 - py;
+					Y = px;
+				} else if (e->rot == 2) {
+					X = EPD_W - 1 - px;
+					Y = EPD_H - 1 - py;
+				} else { /* 270 */
+					X = py;
+					Y = EPD_H - 1 - px;
+				}
+				t = &e->target[(Y / 8) * EPD_W + X];
+				m = (uint8_t)(0x80 >> (Y & 7));
+				*t = white ? (uint8_t)(*t | m) : (uint8_t)(*t & ~m);
+			}
+		}
 	}
 	return 0;
+}
+
+void epd_set_rotation(struct epd *e, int degrees)
+{
+	e->rot = (uint8_t)(((degrees % 360 + 360) % 360) / 90);
 }
 
 bool epd_has_changes(const struct epd *e)
@@ -529,7 +558,6 @@ int epd_commit(struct epd *e)
 
 	memcpy(e->shown, e->target, EPD_PLANE);
 	e->polish = box_union(&e->polish, &box);
-	e->whiten_pending = true;
 	e->updates_since_flash++;
 	e->last.pixels = px;
 	e->last.bytes = e->bytes_total - b0;
@@ -596,117 +624,6 @@ int epd_polish(struct epd *e)
 	return 0;
 }
 
-void epd_polish_all(struct epd *e)
-{
-	if (e->panel_known) {
-		e->polish = FULL;
-	}
-}
-
-bool epd_whiten_pending(const struct epd *e)
-{
-	return e->whiten_pending;
-}
-
-int epd_whiten(struct epd *e, int pulses)
-{
-	struct epd_box none;
-	uint32_t t0, b0;
-	bool complete = true;
-	int r;
-
-	if (!e->whiten_pending) {
-		return 0;
-	}
-	if (pulses <= 0) {
-		e->whiten_pending = false;
-		return 0;
-	}
-	if (!e->panel_known || diff_box(e, &none)) {
-		return 0;
-	}
-	t0 = e->io.now_ms(e->io.ctx);
-	b0 = e->bytes_total;
-	memset(&e->last, 0, sizeof(e->last));
-
-	r = open_session(e);
-	if (!r) {
-		r = power_on(e);
-	}
-	for (int k = 0; k < pulses && !r; k++) {
-		struct scan s = {K_ALL, true, false, FULL};
-
-		if (e->io.should_abort && e->io.should_abort(e->io.ctx)) {
-			complete = false;
-			break;
-		}
-		r = do_scan(e, &s);
-	}
-	if (!r && e->last.scans) {
-		struct scan s = {K_ZERO, false, false, FULL};
-
-		r = do_scan(e, &s);
-	}
-	if (r) {
-		return r;
-	}
-	if (complete) {
-		e->whiten_pending = false;
-	}
-	e->last.bytes = e->bytes_total - b0;
-	e->last.ms = e->io.now_ms(e->io.ctx) - t0;
-	e->last.box = FULL;
-	return 0;
-}
-
-int epd_clean(struct epd *e, int pulses)
-{
-	uint32_t t0, b0;
-	int r;
-
-	if (!e->panel_known) {
-		return epd_flash(e);
-	}
-	if (pulses < 1) {
-		pulses = 1;
-	}
-	t0 = e->io.now_ms(e->io.ctx);
-	b0 = e->bytes_total;
-	memset(&e->last, 0, sizeof(e->last));
-
-	r = open_session(e);
-	if (!r) {
-		r = power_on(e);
-	}
-	/* opposite colour, then the picture: the same number of scans each way for every pixel */
-	for (int k = 0; k < pulses && !r; k++) {
-		struct scan s = {K_INV, true, true, FULL};
-
-		r = do_scan(e, &s);
-	}
-	for (int k = 0; k < pulses && !r; k++) {
-		struct scan s = {K_ALL, true, true, FULL};
-
-		r = do_scan(e, &s);
-	}
-	if (!r) {
-		struct scan s = {K_ZERO, false, false, FULL};
-
-		r = do_scan(e, &s);
-	}
-	if (r) {
-		return r;
-	}
-	memcpy(e->shown, e->target, EPD_PLANE);
-	e->polish = EMPTY;
-	e->whiten_pending = false;
-	e->updates_since_flash = 0;
-	e->last.bytes = e->bytes_total - b0;
-	e->last.ms = e->io.now_ms(e->io.ctx) - t0;
-	e->last.box = FULL;
-	return 0;
-}
-
 bool epd_flash_due(const struct epd *e, unsigned int after_updates)
 {
 	return after_updates && e->panel_known && e->updates_since_flash >= after_updates;
@@ -768,7 +685,6 @@ int epd_flash(struct epd *e)
 	memcpy(e->shown, e->target, EPD_PLANE);
 	e->panel_known = true;
 	e->polish = EMPTY;
-	e->whiten_pending = false;
 	e->updates_since_flash = 0;
 	e->last.scans = 1;
 	e->last.bytes = e->bytes_total - b0;

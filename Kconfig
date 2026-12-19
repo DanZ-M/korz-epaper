@@ -70,6 +70,14 @@ config KORZ_EPD_BUDDY
 	  eyes, then sleeping eyes, then rests in black. Movement wakes them with a surprise; ESC, any
 	  key or the interrupt layer bring the normal screen back. &buddy BUDDY_MOOD shows a mood on demand.
 
+config KORZ_EPD_ORIENT
+	bool "The picture follows the dongle (turns 0/90/180/270 degrees, from korz-imu)"
+	default y
+	depends on KORZ_EPD_SCREEN && KORZ_EPD_FAST && KORZ_IMU
+	help
+	  When korz-imu reports that the dongle was turned and held still, the whole screen is drawn again
+	  turned, in one update. Which position means which turn is in config/imu_config.h.
+
 config KORZ_EPD_CALC
 	bool "Calculator screen (korz-calc): the whole screen while calculator mode is on"
 	default y

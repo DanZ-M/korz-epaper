@@ -67,13 +67,13 @@ struct epd {
 	uint8_t target[EPD_PLANE]; /* what should be on the panel; 1 = white, 0 = black */
 	uint8_t shown[EPD_PLANE];  /* what is on the panel */
 	uint8_t chunk[EPD_CHUNK];
+	uint8_t rot;               /* the picture is turned by rot quarter turns clockwise when written (0..3) */
 
 	struct epd_box ram;    /* where the controller's planes may hold something other than zero */
 	struct epd_box polish; /* area that wants a polish pass */
 	bool panel_known;      /* false until the first full refresh, and after an error */
 	bool session_ok;       /* fast waveform and registers are loaded */
 	bool analog_on;
-	bool whiten_pending;   /* the whitener has not run since the last drive */
 	uint32_t updates_since_flash;
 	struct epd_stats last;
 	uint32_t bytes_total;
@@ -84,6 +84,10 @@ void epd_init(struct epd *e, const struct epd_io *io, const struct epd_cfg *cfg)
 /* Copy a window of the picture in (vertical tiling, MSB first, pitch == width, y and h multiples
  * of 8). Nothing is sent to the panel. -EINVAL for a window that does not fit. */
 int epd_write(struct epd *e, int x, int y, int w, int h, const uint8_t *buf);
+
+/* Turn the picture that epd_write receives by 0, 90, 180 or 270 degrees clockwise (the panel is
+ * square). It applies to what is written afterwards: write the whole picture again. */
+void epd_set_rotation(struct epd *e, int degrees);
 
 /* picture differs from the panel (or the panel was never refreshed) */
 bool epd_has_changes(const struct epd *e);
@@ -96,21 +100,6 @@ int epd_commit(struct epd *e);
  * io.should_abort() says so. Does nothing while the picture has uncommitted changes. */
 int epd_polish(struct epd *e);
 bool epd_polish_pending(const struct epd *e);
-/* The next polish covers the whole panel, so the pixels that never change (and only drift under
- * the scans of the others) are driven back to their own colour too. */
-void epd_polish_all(struct epd *e);
-
-/* Whitener: every white pixel of the whole panel gets this many extra scans toward white, the black
- * ones are not touched. Keeps the background clean. Pending after each drive; stops early when
- * io.should_abort() says so (stays pending). Does nothing while the picture has uncommitted changes. */
-int epd_whiten(struct epd *e, int pulses);
-bool epd_whiten_pending(const struct epd *e);
-
-/* Own full refresh with the fast waveform: every pixel is driven to the opposite colour, then back to
- * its own, `pulses` scans each. A visible flash like the factory one, but every pixel gets the same
- * push both ways (no charge left behind) and the panel keeps the fast waveform's voltages.
- * Falls back to epd_flash() when the panel was never refreshed. Not cut short. */
-int epd_clean(struct epd *e, int pulses);
 
 /* The stock flashing full refresh of the whole picture. */
 int epd_flash(struct epd *e);
