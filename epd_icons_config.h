@@ -9,22 +9,22 @@
  *      EPD_ICONS_CUSTOM 1   the icons whose own switch is 1 come from your bytes; the rest stay built-in
  *
  * 2. THE LIST OF ICONS (name, built-in size, where it shows, what it means)
- *      BAT_CHARGING                          20x38  battery   charging (usb power present)
- *      BAT_99 BAT_93 BAT_87 BAT_80 BAT_73    20x38  battery   charge level: the icon of the first number that
+ *      BAT_CHARGING                          20x38 (3 bytes/row) battery   charging (usb power present)
+ *      BAT_99 BAT_93 BAT_87 BAT_80 BAT_73    20x38 (3 bytes/row) battery   charge level: the icon of the first number that
  *      BAT_67 BAT_60 BAT_53 BAT_47 BAT_40                      is <= the charge in percent
  *      BAT_33 BAT_27 BAT_20 BAT_13 BAT_7
  *      BAT_2
- *      OUT_USB OUT_BLE_ADV                   36x38  output    usb / bluetooth advertising /
+ *      OUT_USB OUT_BLE_ADV                   36x38 (5 bytes/row) output    usb / bluetooth advertising /
  *      OUT_BLE_CONN OUT_BLE_DISC                               connected / disconnected
- *      PROF_USB PROF_UNKNOWN                 74x26  profile   usb, or a profile that is not known
- *      PROF_1 PROF_2 PROF_3 PROF_4 PROF_5    74x26  profile   bluetooth profile 1..5
- *      SPHERE_0 SPHERE_1 SPHERE_2 SPHERE_3   94x72  sphere    layer 0..3
- *      SPHERE_UNKNOWN                        94x72  sphere    any other layer
- *      ARC_0 ... ARC_7                       128x78 arc       volume, 0..7 segments (white is see-through)
- *      ARC_MUTED                             128x78 arc       muted
- *      HALF_L_ON HALF_L_OFF                  48x37  halves    left half connected / not
- *      HALF_R_ON HALF_R_OFF                  48x37  halves    right half connected / not
- *      CAL_SEARCH CAL_READY CAL_CALC         44x37  caliper   searching / ready / readings go to the calculator
+ *      PROF_USB PROF_UNKNOWN                 74x26 (10 bytes/row) profile   usb, or a profile that is not known
+ *      PROF_1 PROF_2 PROF_3 PROF_4 PROF_5    74x26 (10 bytes/row) profile   bluetooth profile 1..5
+ *      SPHERE_0 SPHERE_1 SPHERE_2 SPHERE_3   94x72 (12 bytes/row) sphere    layer 0..3
+ *      SPHERE_UNKNOWN                        94x72 (12 bytes/row) sphere    any other layer
+ *      ARC_0 ... ARC_7                       128x78 (16 bytes/row) arc       volume, 0..7 segments (white is see-through)
+ *      ARC_MUTED                             128x78 (16 bytes/row) arc       muted
+ *      HALF_L_ON HALF_L_OFF                  48x37 (6 bytes/row) halves    left half connected / not
+ *      HALF_R_ON HALF_R_OFF                  48x37 (6 bytes/row) halves    right half connected / not
+ *      CAL_SEARCH CAL_READY CAL_CALC         44x37 (6 bytes/row) caliper   searching / ready / readings go to the calculator
  *
  * 3. YOUR OWN ICON, step by step
  *    a. Draw it in a pixel editor, black on white, any size up to 200x200.
@@ -36,17 +36,17 @@
  *         Draw mode ........... Horizontal - 1 bit per pixel
  *       Press "Generate code".
  *    c. In the code box, copy only the bytes: everything between the { and the }, not the line with the name.
- *    d. Paste them into the _DATA of the icon below, end every line with a backslash (the last line has none),
- *       write the width in _W and the height in _H, and set the icon's _CUSTOM to 1.
- *       Example (a made-up 8x4 icon):
- *           #define EPD_ICON_CAL_SEARCH_CUSTOM 1
- *           #define EPD_ICON_CAL_SEARCH_W 8
- *           #define EPD_ICON_CAL_SEARCH_H 4
- *           #define EPD_ICON_CAL_SEARCH_DATA \
- *               0xff, 0x81, \
- *               0x81, 0xff
+ *    d. Make the file config/widgets/<name>.inc (the name of the icon in small letters, from the list above,
+ *       e.g. config/widgets/cal_ready.inc) and paste the bytes into it exactly as image2cpp wrote them: no
+ *       backslashes, no { }, nothing else. A file that exists switches its icon on by itself.
+ *       Then write the picture's width and height in this file (only if they differ from the built-in size):
+ *           #define EPD_ICON_CAL_READY_W 44
+ *           #define EPD_ICON_CAL_READY_H 37
+ *       To go back to the built-in picture without deleting the file: #define EPD_ICON_CAL_READY_CUSTOM 0
+ *       (The older way still works: EPD_ICON_<NAME>_DATA here, every line ending in a backslash. Use one way
+ *       per icon, not both.)
  *    e. Set EPD_ICONS_CUSTOM 1 above. If the number of bytes does not fit width x height the build stops
- *       with "the pasted bytes do not fit W x H": a row is (W+7)/8 bytes, so the total is that times H.
+ *       with "the pasted icon bytes do not fit W x H": a row is (W+7)/8 bytes, so the total is that times H.
  *    f. White-on-black art: set the icon's _INVERT to 1. If the picture on the screen is the negative of what
  *       you drew, change _INVERT.
  *    To check an icon before you build:  python3 tools/icon_preview.py config/epd_icons_config.h
@@ -72,14 +72,12 @@
 /* ---- 1. the switch ---- */
 #define EPD_ICONS_CUSTOM 0
 
-/* ---- your icons: copy a block, remove the comment marks, fill in ---- */
+/* ---- your icons: the bytes are in config/widgets/<name>.inc; size and invert go here ---- */
 /*
-#define EPD_ICON_CAL_SEARCH_CUSTOM 0
-#define EPD_ICON_CAL_SEARCH_W 44
-#define EPD_ICON_CAL_SEARCH_H 37
-#define EPD_ICON_CAL_SEARCH_INVERT 0
-#define EPD_ICON_CAL_SEARCH_DATA \
-	0x00, 0x00
+#define EPD_ICON_CAL_READY_W 44
+#define EPD_ICON_CAL_READY_H 37
+#define EPD_ICON_CAL_READY_INVERT 0
+#define EPD_ICON_CAL_READY_CUSTOM 1
 */
 
 /* ---- 4. places (uncomment to move) ---- */

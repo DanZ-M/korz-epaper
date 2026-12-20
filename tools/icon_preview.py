@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shows the custom icons of config/epd_icons_config.h before you build.
+"""Shows the custom icons (config/widgets/*.inc, or _DATA in config/epd_icons_config.h) before you build.
 
   python3 tools/icon_preview.py config/epd_icons_config.h                 each custom icon as text
   python3 tools/icon_preview.py config/epd_icons_config.h --screen s.png  the whole 200x200 screen as a picture
@@ -47,21 +47,43 @@ def pixels(w, h, data, black_bit):
     return [[(data[y * s + x // 8] >> (7 - x % 8)) & 1 == black_bit for x in range(w)] for y in range(h)]
 
 
-def custom_icons(cfg):
+def inc_file(cfgdir, name):
+    path = os.path.join(cfgdir, 'widgets', name.lower() + '.inc')
+    if not os.path.isfile(path):
+        return None
+    t = open(path).read()
+    t = re.sub(r'/\*.*?\*/', '', t, flags=re.S)
+    return re.sub(r'//[^\n]*', '', t)
+
+
+def custom_icons(cfg, cfgdir='.'):
     if cfg.get('EPD_ICONS_CUSTOM', '0') != '1':
         return {}, ['EPD_ICONS_CUSTOM is 0: every icon is the built-in one (set it to 1 to use yours)']
     icons, notes = {}, []
+    names = set()
     for k, v in cfg.items():
         m = re.fullmatch(r'EPD_ICON_(\w+)_CUSTOM', k)
-        if not m or v != '1':
-            continue
-        name = m.group(1).lower()
-        W = int(cfg.get('EPD_ICON_%s_W' % m.group(1), '0'))
-        H = int(cfg.get('EPD_ICON_%s_H' % m.group(1), '0'))
-        raw = cfg.get('EPD_ICON_%s_DATA' % m.group(1))
-        inv = cfg.get('EPD_ICON_%s_INVERT' % m.group(1), '0') == '1'
+        if m and v == '1':
+            names.add(m.group(1))
+    wd = os.path.join(cfgdir, 'widgets')
+    if os.path.isdir(wd):
+        for f in sorted(os.listdir(wd)):
+            if f.endswith('.inc') and cfg.get('EPD_ICON_%s_CUSTOM' % f[:-4].upper(), '1') != '0':
+                names.add(f[:-4].upper())
+    for U in sorted(names):
+        dw, dh = default_icons()[U.lower()][:2]
+        name = U.lower()
+        W = int(cfg.get('EPD_ICON_%s_W' % U, dw))
+        H = int(cfg.get('EPD_ICON_%s_H' % U, dh))
+        raw = cfg.get('EPD_ICON_%s_DATA' % U)
+        inc = inc_file(cfgdir, name)
+        if inc is not None and raw is not None:
+            notes.append('%s: the bytes are in widgets/%s.inc and in _DATA; keep only one' % (name, name)); continue
+        if inc is not None:
+            raw = inc
+        inv = cfg.get('EPD_ICON_%s_INVERT' % U, '0') == '1'
         if raw is None:
-            notes.append('%s: _CUSTOM is 1 but _DATA is missing' % name); continue
+            notes.append('%s: _CUSTOM is 1 but there are no bytes (widgets/%s.inc or _DATA)' % (name, name)); continue
         data = [int(x, 16) for x in re.findall(r'0x[0-9a-fA-F]+', raw)]
         need = (W + 7) // 8 * H
         if W < 1 or H < 1 or len(data) != need:
@@ -91,7 +113,7 @@ def main():
         print(__doc__); return 1
     cfg = read_defines(args[0])
     shot = args[args.index('--screen') + 1] if '--screen' in args else None
-    icons, notes = custom_icons(cfg)
+    icons, notes = custom_icons(cfg, os.path.dirname(os.path.abspath(args[0])))
     for n in notes:
         print('note:', n)
     for name, (w, h, data, see, bit) in icons.items():

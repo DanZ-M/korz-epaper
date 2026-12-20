@@ -3,12 +3,12 @@
 set -e
 cd "$(dirname "$0")"
 T=/tmp/epd_icons_test
-rm -rf $T && mkdir -p $T/cfg $T/none
+rm -rf $T && mkdir -p $T/cfg/widgets $T/none
 SRC=../../src
 STUB=stub
 
 # the test config: 12x5 white-ink drawing (INVERT 0), 8x2 (INVERT 1, see-through arc), moved places
-python3 - "$T/cfg/epd_icons_config.h" <<'PY'
+python3 - "$T/cfg" <<'PY'
 import sys
 def img2cpp(art, ones):            # image2cpp "horizontal 1 bit per pixel": rows padded to a byte, MSB first
     out=[]
@@ -23,10 +23,8 @@ def img2cpp(art, ones):            # image2cpp "horizontal 1 bit per pixel": row
 a=['############','#..........#','#....##....#','#..........#','############']   # black ink '#'
 b=['#.#.#.#.','.#.#.#.#']
 cfg='''#define EPD_ICONS_CUSTOM 1
-#define EPD_ICON_CAL_SEARCH_CUSTOM 1
 #define EPD_ICON_CAL_SEARCH_W 12
 #define EPD_ICON_CAL_SEARCH_H 5
-#define EPD_ICON_CAL_SEARCH_DATA %s
 #define EPD_ICON_ARC_3_CUSTOM 1
 #define EPD_ICON_ARC_3_W 8
 #define EPD_ICON_ARC_3_H 2
@@ -36,8 +34,11 @@ cfg='''#define EPD_ICONS_CUSTOM 1
 #define EPD_CAL_X 100
 #define EPD_CAL_Y 120
 #define EPD_TEMP_Y 60
-''' % (img2cpp(a,'.'), img2cpp(b,'#'))
-open(sys.argv[1],'w').write(cfg)
+''' % img2cpp(b,'#')
+open(sys.argv[1]+'/epd_icons_config.h','w').write(cfg)
+# CAL_SEARCH: plain image2cpp output, one row per line, no backslashes, in widgets/cal_search.inc (switches itself on)
+a_bytes=img2cpp(a,'.').split(', ')
+open(sys.argv[1]+'/widgets/cal_search.inc','w').write(',\n'.join(', '.join(a_bytes[i:i+2]) for i in range(0,len(a_bytes),2))+'\n')
 PY
 
 # 1. custom icons decode to the drawn pictures, the others stay built-in
@@ -123,12 +124,19 @@ cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$T/none -I$STUB -I$SRC -c -o $T/custom
 echo "template: ok"
 
 # 4. mistakes stop the build with a clear message
-mkdir -p $T/bad1 $T/bad2
+mkdir -p $T/bad1 $T/bad2 $T/bad3
 python3 - $T <<'PY'
 import sys,re
 t=sys.argv[1]; s=open(t+'/cfg/epd_icons_config.h').read()
-# one byte too many in CAL_SEARCH
-open(t+'/bad1/epd_icons_config.h','w').write(s.replace('#define EPD_ICON_CAL_SEARCH_DATA ','#define EPD_ICON_CAL_SEARCH_DATA 0x00, ',1))
+# one byte too many in widgets/cal_search.inc
+import os
+os.makedirs(t+'/bad1/widgets',exist_ok=True)
+open(t+'/bad1/epd_icons_config.h','w').write(s)
+open(t+'/bad1/widgets/cal_search.inc','w').write('0x00,\n'+open(t+'/cfg/widgets/cal_search.inc').read())
+# bytes in both places
+os.makedirs(t+'/bad3/widgets',exist_ok=True)
+open(t+'/bad3/epd_icons_config.h','w').write(s+'#define EPD_ICON_CAL_SEARCH_DATA 0x00\n')
+open(t+'/bad3/widgets/cal_search.inc','w').write('0x00\n')
 # custom on, bytes missing
 open(t+'/bad2/epd_icons_config.h','w').write('#define EPD_ICONS_CUSTOM 1\n#define EPD_ICON_CAL_READY_CUSTOM 1\n')
 PY
@@ -137,3 +145,11 @@ grep -q "do not fit W x H" $T/e1 || { echo "FAIL: no clear message for a wrong l
 if cc -std=gnu11 -I$T/bad2 -I$STUB -I$SRC -c -o /dev/null $SRC/epd_icons_custom.c 2>$T/e2; then echo "FAIL: missing data accepted"; exit 1; fi
 grep -q "EPD_ICON_CAL_READY_DATA" $T/e2 || { echo "FAIL: no clear message for missing data"; cat $T/e2; exit 1; }
 echo "mistakes caught: ok"
+if cc -std=gnu11 -I$T/bad3 -I$STUB -I$SRC -c -o /dev/null $SRC/epd_icons_custom.c 2>$T/e3; then echo "FAIL: bytes in two places accepted"; exit 1; fi
+grep -q "keep only one" $T/e3 || { echo "FAIL: no clear message for bytes in two places"; cat $T/e3; exit 1; }
+echo "two places caught: ok"
+# a .inc file next to the config but with the master switch off changes nothing
+mkdir -p $T/off/widgets && cp $T/cfg/widgets/cal_search.inc $T/off/widgets/ && echo '#define EPD_ICONS_CUSTOM 0' > $T/off/epd_icons_config.h
+cc -std=gnu11 -Wall -Wextra -Werror -O1 -I$T/off -I$STUB -I$SRC -c -o $T/custom4.o $SRC/epd_icons_custom.c
+[ -z "$(nm $T/custom4.o | grep ' [TDR] ')" ] || { echo "FAIL: master switch off still made custom code"; exit 1; }
+echo "master off: ok"

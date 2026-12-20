@@ -51,12 +51,14 @@ file the built-in icons and places are used. It holds:
 
 * **a switch**: `EPD_ICONS_CUSTOM 0` (all built-in) or `1` (the icons switched on below);
 * **the list of icons** (49 slots: battery, output, profile, sphere, arc, halves, caliper), each with
-  `EPD_ICON_<NAME>_CUSTOM`, `_W`, `_H`, `_INVERT` and `_DATA`, the bytes pasted from
-  [image2cpp](https://javl.github.io/image2cpp/) (settings are in the file: horizontal, 1 bit per pixel);
+  `EPD_ICON_<NAME>_W`, `_H`, `_INVERT` and `_CUSTOM`. The bytes of an icon go into their own plain file,
+  `config/widgets/<name>.inc` (e.g. `config/widgets/cal_ready.inc`), pasted as
+  [image2cpp](https://javl.github.io/image2cpp/) writes them (horizontal, 1 bit per pixel; no backslashes).
+  A `.inc` file that exists switches its icon on by itself (`_CUSTOM 0` turns it off again);
 * **the place of every picture**: the pixel of its upper left corner (`EPD_CAL_X`, `EPD_CAL_Y`, ...);
 * **the temperature text**: sample time, averaging, step and offset (`EPD_TEMP_*`).
 
-A wrong number of bytes stops the build with "the pasted bytes do not fit W x H". Check an icon first with
+A wrong number of bytes stops the build with "the pasted icon bytes do not fit W x H". Check an icon first with
 `python3 tools/icon_preview.py config/epd_icons_config.h` (text) or `... --screen screen.png` (the whole screen).
 The temperature (`CONFIG_KORZ_EPD_TEMP`, needs korz-imu) is the chip temperature averaged over a minute and
 redrawn only when it moved by `EPD_TEMP_STEP_MC`, so sensor noise does not refresh the panel.
