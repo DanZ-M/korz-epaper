@@ -37,6 +37,19 @@
 #define EPD_TUNE_FLASH_DEFAULT 60
 #endif
 
+#ifndef EPD_TUNE_SWEEP_DEFAULT
+#define EPD_TUNE_SWEEP_DEFAULT 8
+#endif
+#ifndef EPD_TUNE_WHITEN_DEFAULT
+#define EPD_TUNE_WHITEN_DEFAULT 0
+#endif
+#ifndef EPD_TUNE_CLEAN_DEFAULT
+#define EPD_TUNE_CLEAN_DEFAULT 10
+#endif
+#ifndef EPD_TUNE_FMODE_DEFAULT
+#define EPD_TUNE_FMODE_DEFAULT 1
+#endif
+
 #if EPD_TUNE_BLACK_DEFAULT < 1 || EPD_TUNE_BLACK_DEFAULT > 60 || EPD_TUNE_WHITE_DEFAULT < 1 || \
 	EPD_TUNE_WHITE_DEFAULT > 60
 #error "epd_tune_config.h: EPD_TUNE_BLACK_DEFAULT / WHITE_DEFAULT must be 1..60"
@@ -52,6 +65,18 @@
 #endif
 #if EPD_TUNE_BORDER_DEFAULT < 0 || EPD_TUNE_BORDER_DEFAULT > 0xFF
 #error "epd_tune_config.h: EPD_TUNE_BORDER_DEFAULT must be 0..0xFF"
+#endif
+#if EPD_TUNE_SWEEP_DEFAULT < 0 || EPD_TUNE_SWEEP_DEFAULT > 1000
+#error "epd_tune_config.h: EPD_TUNE_SWEEP_DEFAULT must be 0..1000"
+#endif
+#if EPD_TUNE_WHITEN_DEFAULT < 0 || EPD_TUNE_WHITEN_DEFAULT > 40
+#error "epd_tune_config.h: EPD_TUNE_WHITEN_DEFAULT must be 0..40"
+#endif
+#if EPD_TUNE_CLEAN_DEFAULT < 1 || EPD_TUNE_CLEAN_DEFAULT > 60
+#error "epd_tune_config.h: EPD_TUNE_CLEAN_DEFAULT must be 1..60"
+#endif
+#if EPD_TUNE_FMODE_DEFAULT < 0 || EPD_TUNE_FMODE_DEFAULT > 1
+#error "epd_tune_config.h: EPD_TUNE_FMODE_DEFAULT must be 0 or 1"
 #endif
 #if EPD_TUNE_FLASH_DEFAULT < 0 || EPD_TUNE_FLASH_DEFAULT > 100000
 #error "epd_tune_config.h: EPD_TUNE_FLASH_DEFAULT must be 0..100000"

@@ -19,7 +19,11 @@
 #define EPD_TUNE_DELAY_DEFAULT   400   /* quiet time before the polish and power-off, ms     */
 #define EPD_TUNE_FRAME_DEFAULT   2     /* waveform frame rate code 0..7                      */
 #define EPD_TUNE_BORDER_DEFAULT  0x80  /* border waveform for fast updates (0x80 = still)    */
-#define EPD_TUNE_FLASH_DEFAULT   60    /* full flashing refresh after this many fast updates */
+#define EPD_TUNE_FLASH_DEFAULT   60    /* full refresh after this many fast updates (0 = never)  */
+#define EPD_TUNE_FMODE_DEFAULT   1     /* that full refresh: 0 factory flash, 1 own clean        */
+#define EPD_TUNE_CLEAN_DEFAULT   10    /* own clean: scans to the opposite colour, then back     */
+#define EPD_TUNE_SWEEP_DEFAULT   8     /* whole-panel polish every this many updates (0 = off)   */
+#define EPD_TUNE_WHITEN_DEFAULT  0     /* whitener: white scans over the whole panel when quiet  */
 /* the SPI clock is the overlay's mipi-max-frequency */
 
 /* ---- live tuning from the keyboard ---- */
@@ -32,7 +36,8 @@
  *   &epdt EPDT_BLACK EPDT_UP   (and EPDT_DOWN) changes one setting by one step, within MIN..MAX.
  *   &epdt EPDT_BLACK EPDT_DEFAULT   puts that one back, &epdt EPDT_ALL EPDT_DEFAULT all of them.
  *   &epdt EPDT_ALL EPDT_TYPE   types the settings into the computer, e.g.
- *                              "b8 w8 p6 d400 f2 r128 n60 s4000": copy them to the EPD_TUNE_*_DEFAULT lines above when happy.
+ *                              "b8 w8 p6 d400 f2 r128 n60 s4000 e8 h0 c10 m1": copy them to the EPD_TUNE_*_DEFAULT lines above when happy.
+ *   &epdt EPDT_ALL EPDT_FLASH_NOW   full refresh now, the kind FMODE picks (to compare 0 and 1).
  *   &epdt EPDT_ALL EPDT_TEST   inverts the whole screen and back, using the current settings,
  *                              so you can judge contrast, speed and ghosting.
  *   The values live in RAM only: a reset or power-off brings back the boot values, which are the
@@ -57,6 +62,17 @@
  *   BORDER  Value of the border waveform register (0x3C). Decides what the 1 px frame around the
  *     picture does during fast updates: 0x80 holds it still, others make it flash with the
  *     picture. Wrong values show as a dark or flickering edge; harmless but ugly.
+ *   SWEEP  Every this many fast updates the quiet-time polish covers the whole panel, not just
+ *     what changed: icons that never move get driven back to full black and white, no flash.
+ *     Uses the POLISH count. Low = cleaner static parts, more work when quiet. 0 = off.
+ *   WHITEN  The whitener: when the screen is quiet (after DELAY and the polish), every white
+ *     pixel of the whole panel gets this many scans toward white; black ones are not touched.
+ *     Fights the grey "dirty white" background. 0 = off. Too many: the black edges of icons
+ *     get eaten a little (white bleeds in) and the whites can look over-driven.
+ *   FMODE / CLEAN  What the FLASH refresh (and &epdt EPDT_ALL EPDT_FLASH_NOW) does. 0 = the
+ *     factory flash (its own waveform and voltages). 1 = own clean: every pixel driven to the
+ *     opposite colour, then back, CLEAN scans each way, with the same waveform as the fast
+ *     updates, so nothing is left unbalanced. More CLEAN = deeper clean, longer flash.
  *   FLASH  A full flashing refresh (the factory waveform, about 2 s) after this many fast
  *     updates; it cleans the accumulated ghosting. 0 = never. Long intervals: ghosts build up,
  *     and a panel never given a factory refresh slowly drifts to grey.
@@ -85,6 +101,18 @@
 #define EPD_TUNE_FRAME_MIN    0
 #define EPD_TUNE_FRAME_MAX    7
 #define EPD_TUNE_FRAME_STEP   1
+
+#define EPD_TUNE_SWEEP_MIN    0
+#define EPD_TUNE_SWEEP_MAX    200
+#define EPD_TUNE_SWEEP_STEP   1
+
+#define EPD_TUNE_WHITEN_MIN   0
+#define EPD_TUNE_WHITEN_MAX   40
+#define EPD_TUNE_WHITEN_STEP  1
+
+#define EPD_TUNE_CLEAN_MIN    1
+#define EPD_TUNE_CLEAN_MAX    60
+#define EPD_TUNE_CLEAN_STEP   1
 
 #define EPD_TUNE_FLASH_MIN    0
 #define EPD_TUNE_FLASH_MAX    1000
