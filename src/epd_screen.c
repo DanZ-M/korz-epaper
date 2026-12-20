@@ -45,6 +45,9 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #endif
 
 #include "epd_icons.h"
+#if IS_ENABLED(CONFIG_KORZ_EPD_TEMP)
+#include "epd_temp.h"
+#endif
 #include "epd_layout.h"
 #if IS_ENABLED(CONFIG_KORZ_EPD_SIDES)
 #include <zmk/split/transport/central.h>
@@ -93,7 +96,7 @@ struct battery_state {
 static void battery_update(struct battery_state s)
 {
 	if (s.usb_present) {
-		show(battery_obj, &epd_bat_charging);
+		show(battery_obj, &EPD_ICON_BAT_CHARGING_IMG);
 		return;
 	}
 	for (int i = 0; i < 16; i++) {
@@ -135,15 +138,15 @@ static void output_update(struct output_state s)
 {
 	switch (s.selected_endpoint.transport) {
 	case ZMK_TRANSPORT_USB:
-		show(output_obj, &epd_out_usb);
+		show(output_obj, &EPD_ICON_OUT_USB_IMG);
 		break;
 	case ZMK_TRANSPORT_BLE:
 		if (!s.profile_bonded) {
-			show(output_obj, &epd_out_ble_adv);
+			show(output_obj, &EPD_ICON_OUT_BLE_ADV_IMG);
 		} else if (s.profile_connected) {
-			show(output_obj, &epd_out_ble_conn);
+			show(output_obj, &EPD_ICON_OUT_BLE_CONN_IMG);
 		} else {
-			show(output_obj, &epd_out_ble_disc);
+			show(output_obj, &EPD_ICON_OUT_BLE_DISC_IMG);
 		}
 		break;
 	}
@@ -177,11 +180,11 @@ struct profile_state {
 static void profile_update(struct profile_state s)
 {
 	if (s.selected_endpoint.transport == ZMK_TRANSPORT_USB) {
-		show(profile_obj, &epd_prof_usb);
+		show(profile_obj, &EPD_ICON_PROF_USB_IMG);
 	} else if (s.index < 5) {
 		show(profile_obj, epd_prof_ble_icon[s.index]);
 	} else {
-		show(profile_obj, &epd_prof_unknown);
+		show(profile_obj, &EPD_ICON_PROF_UNKNOWN_IMG);
 	}
 }
 
@@ -212,7 +215,7 @@ struct layer_state {
 static void layer_update(struct layer_state s)
 {
 	/* layers 0..3 = BASE, NUMB, MOUSE, FUNC; any other layer shows the empty sphere */
-	show(layer_obj, s.index < 4 ? epd_sphere_icon[s.index] : &epd_sphere_unknown);
+	show(layer_obj, s.index < 4 ? epd_sphere_icon[s.index] : &EPD_ICON_SPHERE_UNKNOWN_IMG);
 }
 
 static struct layer_state layer_get_state(const zmk_event_t *eh)
@@ -233,7 +236,7 @@ struct volume_state {
 
 static void volume_update(struct volume_state s)
 {
-	show(arc_obj, s.muted ? &epd_arc_muted : epd_arc_icon[s.level]);
+	show(arc_obj, s.muted ? &EPD_ICON_ARC_MUTED_IMG : epd_arc_icon[s.level]);
 }
 
 static struct volume_state volume_get_state(const zmk_event_t *eh)
@@ -347,8 +350,8 @@ static void sides_apply(uint8_t mask)
 		return;
 	}
 	sides_shown = mask;
-	show(half_l_obj, (mask & 0x01) ? &epd_half_l_on : &epd_half_l_off);
-	show(half_r_obj, (mask & 0x02) ? &epd_half_r_on : &epd_half_r_off);
+	show(half_l_obj, (mask & 0x01) ? &EPD_ICON_HALF_L_ON_IMG : &EPD_ICON_HALF_L_OFF_IMG);
+	show(half_r_obj, (mask & 0x02) ? &EPD_ICON_HALF_R_ON_IMG : &EPD_ICON_HALF_R_OFF_IMG);
 }
 
 static void sides_poll_fn(struct k_work *work);
@@ -781,9 +784,9 @@ static void cal_update(struct cal_state st)
 	const lv_image_dsc_t *img = NULL;
 
 	if (st.enabled) {
-		img = st.state != KORZ_CALIPER_READY ? &epd_cal_search
-		      : st.to_calc                    ? &epd_cal_calc
-						      : &epd_cal_ready;
+		img = st.state != KORZ_CALIPER_READY ? &EPD_ICON_CAL_SEARCH_IMG
+		      : st.to_calc                    ? &EPD_ICON_CAL_CALC_IMG
+						      : &EPD_ICON_CAL_READY_IMG;
 	}
 	if (img == NULL) {
 		if (!lv_obj_has_flag(cal_obj, LV_OBJ_FLAG_HIDDEN)) {
@@ -843,9 +846,12 @@ lv_obj_t *zmk_display_status_screen(void)
 	arc_obj = lv_image_create(screen); /* after the sphere: drawn over it, white is see-through */
 	half_l_obj = lv_image_create(screen);
 	half_r_obj = lv_image_create(screen);
+#if IS_ENABLED(CONFIG_KORZ_EPD_TEMP)
+	epd_temp_create(screen); /* before the calculator, which covers it when shown */
+#endif
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALIPER)
 	cal_obj = lv_image_create(screen);
-	lv_image_set_src(cal_obj, &epd_cal_search);
+	lv_image_set_src(cal_obj, &EPD_ICON_CAL_SEARCH_IMG);
 	lv_obj_add_flag(cal_obj, LV_OBJ_FLAG_HIDDEN);
 #endif
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
@@ -868,21 +874,19 @@ lv_obj_t *zmk_display_status_screen(void)
 	k_work_reschedule_for_queue(zmk_display_work_q(), &sides_poll_work,
 				    K_MSEC(CONFIG_KORZ_EPD_SIDES_POLL_MS));
 #else
-	lv_image_set_src(half_l_obj, &epd_half_l_off);
-	lv_image_set_src(half_r_obj, &epd_half_r_off);
+	lv_image_set_src(half_l_obj, &EPD_ICON_HALF_L_OFF_IMG);
+	lv_image_set_src(half_r_obj, &EPD_ICON_HALF_R_OFF_IMG);
 #endif
 
-	lv_obj_align(output_obj, LV_ALIGN_TOP_LEFT, EPD_OUTPUT_X, EPD_OUTPUT_Y);
-	lv_obj_align(profile_obj, LV_ALIGN_TOP_LEFT, EPD_PROFILE_X, EPD_PROFILE_Y);
-	lv_obj_align(battery_obj, LV_ALIGN_TOP_RIGHT, -EPD_BATTERY_MARGIN_X, EPD_BATTERY_Y);
-	lv_obj_align(layer_obj, LV_ALIGN_TOP_LEFT, EPD_SPHERE_CX - EPD_SPHERE_W / 2,
-		     EPD_SPHERE_CY - EPD_SPHERE_H / 2);
-	lv_obj_align(arc_obj, LV_ALIGN_TOP_LEFT, EPD_SPHERE_CX - EPD_ARC_CX,
-		     EPD_SPHERE_CY - EPD_ARC_CY);
-	lv_obj_align(half_l_obj, LV_ALIGN_TOP_LEFT, EPD_HALF_MARGIN_X, EPD_HALF_Y);
-	lv_obj_align(half_r_obj, LV_ALIGN_TOP_RIGHT, -EPD_HALF_MARGIN_X, EPD_HALF_Y);
+	lv_obj_set_pos(output_obj, EPD_OUTPUT_X, EPD_OUTPUT_Y);
+	lv_obj_set_pos(profile_obj, EPD_PROFILE_X, EPD_PROFILE_Y);
+	lv_obj_set_pos(battery_obj, EPD_BATTERY_X, EPD_BATTERY_Y);
+	lv_obj_set_pos(layer_obj, EPD_SPHERE_X, EPD_SPHERE_Y);
+	lv_obj_set_pos(arc_obj, EPD_ARC_X, EPD_ARC_Y);
+	lv_obj_set_pos(half_l_obj, EPD_HALF_L_X, EPD_HALF_L_Y);
+	lv_obj_set_pos(half_r_obj, EPD_HALF_R_X, EPD_HALF_R_Y);
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALIPER)
-	lv_obj_align(cal_obj, LV_ALIGN_TOP_MID, 0, EPD_CAL_Y);
+	lv_obj_set_pos(cal_obj, EPD_CAL_X, EPD_CAL_Y);
 #endif
 
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)

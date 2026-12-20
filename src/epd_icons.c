@@ -2099,27 +2099,27 @@ const lv_image_dsc_t epd_cal_calc = {
 
 
 const lv_image_dsc_t *const epd_bat_level_icon[16] = {
-	&epd_bat_99,
-	&epd_bat_93,
-	&epd_bat_87,
-	&epd_bat_80,
-	&epd_bat_73,
-	&epd_bat_67,
-	&epd_bat_60,
-	&epd_bat_53,
-	&epd_bat_47,
-	&epd_bat_40,
-	&epd_bat_33,
-	&epd_bat_27,
-	&epd_bat_20,
-	&epd_bat_13,
-	&epd_bat_7,
-	&epd_bat_2
+	&EPD_ICON_BAT_99_IMG,
+	&EPD_ICON_BAT_93_IMG,
+	&EPD_ICON_BAT_87_IMG,
+	&EPD_ICON_BAT_80_IMG,
+	&EPD_ICON_BAT_73_IMG,
+	&EPD_ICON_BAT_67_IMG,
+	&EPD_ICON_BAT_60_IMG,
+	&EPD_ICON_BAT_53_IMG,
+	&EPD_ICON_BAT_47_IMG,
+	&EPD_ICON_BAT_40_IMG,
+	&EPD_ICON_BAT_33_IMG,
+	&EPD_ICON_BAT_27_IMG,
+	&EPD_ICON_BAT_20_IMG,
+	&EPD_ICON_BAT_13_IMG,
+	&EPD_ICON_BAT_7_IMG,
+	&EPD_ICON_BAT_2_IMG
 };
 const uint8_t epd_bat_level_min[16] = {99, 93, 87, 80, 73, 67, 60, 53, 47, 40, 33, 27, 20, 13, 7, 2};
 
-const lv_image_dsc_t *const epd_prof_ble_icon[5] = {&epd_prof_1, &epd_prof_2, &epd_prof_3, &epd_prof_4, &epd_prof_5};
+const lv_image_dsc_t *const epd_prof_ble_icon[5] = {&EPD_ICON_PROF_1_IMG, &EPD_ICON_PROF_2_IMG, &EPD_ICON_PROF_3_IMG, &EPD_ICON_PROF_4_IMG, &EPD_ICON_PROF_5_IMG};
 
-const lv_image_dsc_t *const epd_sphere_icon[4] = {&epd_sphere_0, &epd_sphere_1, &epd_sphere_2, &epd_sphere_3};
+const lv_image_dsc_t *const epd_sphere_icon[4] = {&EPD_ICON_SPHERE_0_IMG, &EPD_ICON_SPHERE_1_IMG, &EPD_ICON_SPHERE_2_IMG, &EPD_ICON_SPHERE_3_IMG};
 
-const lv_image_dsc_t *const epd_arc_icon[8] = {&epd_arc_0, &epd_arc_1, &epd_arc_2, &epd_arc_3, &epd_arc_4, &epd_arc_5, &epd_arc_6, &epd_arc_7};
+const lv_image_dsc_t *const epd_arc_icon[8] = {&EPD_ICON_ARC_0_IMG, &EPD_ICON_ARC_1_IMG, &EPD_ICON_ARC_2_IMG, &EPD_ICON_ARC_3_IMG, &EPD_ICON_ARC_4_IMG, &EPD_ICON_ARC_5_IMG, &EPD_ICON_ARC_6_IMG, &EPD_ICON_ARC_7_IMG};

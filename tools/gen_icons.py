@@ -83,6 +83,7 @@ c=['''/*
 h=['''/* korz-epaper: icons for the e-paper status screen (generated, see epd_icons.c) */
 #pragma once
 #include <lvgl.h>
+#include "epd_icons_defaults.h" /* config/epd_icons_config.h, the custom icon slots */
 ''']
 for sym,im in items:
     w,hh,s,data=pack(im,sym in see_through)
@@ -96,12 +97,12 @@ const lv_image_dsc_t *const epd_bat_level_icon[16] = {
 };
 const uint8_t epd_bat_level_min[16] = {%s};
 
-const lv_image_dsc_t *const epd_prof_ble_icon[5] = {&epd_prof_1, &epd_prof_2, &epd_prof_3, &epd_prof_4, &epd_prof_5};
+const lv_image_dsc_t *const epd_prof_ble_icon[5] = {&EPD_ICON_PROF_1_IMG, &EPD_ICON_PROF_2_IMG, &EPD_ICON_PROF_3_IMG, &EPD_ICON_PROF_4_IMG, &EPD_ICON_PROF_5_IMG};
 
-const lv_image_dsc_t *const epd_sphere_icon[4] = {&epd_sphere_0, &epd_sphere_1, &epd_sphere_2, &epd_sphere_3};
+const lv_image_dsc_t *const epd_sphere_icon[4] = {&EPD_ICON_SPHERE_0_IMG, &EPD_ICON_SPHERE_1_IMG, &EPD_ICON_SPHERE_2_IMG, &EPD_ICON_SPHERE_3_IMG};
 
 const lv_image_dsc_t *const epd_arc_icon[%d] = {%s};
-'''%(',\n'.join('\t&epd_bat_%d'%p for p in bat),', '.join(str(p) for p in bat),widgets.SEGMENTS+1,', '.join('&epd_arc_%d'%i for i in range(widgets.SEGMENTS+1))))
+'''%(',\n'.join('\t&EPD_ICON_BAT_%d_IMG'%p for p in bat),', '.join(str(p) for p in bat),widgets.SEGMENTS+1,', '.join('&EPD_ICON_ARC_%d_IMG'%i for i in range(widgets.SEGMENTS+1))))
 h.append('''
 /* battery: the icon of the first entry whose minimum level is <= the charge */
 extern const lv_image_dsc_t *const epd_bat_level_icon[16];

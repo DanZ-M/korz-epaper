@@ -1,6 +1,7 @@
 /* korz-epaper: icons for the e-paper status screen (generated, see epd_icons.c) */
 #pragma once
 #include <lvgl.h>
+#include "epd_icons_defaults.h" /* config/epd_icons_config.h, the custom icon slots */
 
 extern const lv_image_dsc_t epd_bat_charging; /* 20x38 */
 extern const lv_image_dsc_t epd_bat_99; /* 20x38 */

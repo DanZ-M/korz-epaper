@@ -78,6 +78,14 @@ config KORZ_EPD_ORIENT
 	  When korz-imu reports that the dongle was turned and held still, the whole screen is drawn again
 	  turned, in one update. Which position means which turn is in config/imu_config.h.
 
+config KORZ_EPD_TEMP
+	bool "Show the chip temperature of the motion sensor under the output icon (from korz-imu)"
+	default y
+	depends on KORZ_EPD_SCREEN && KORZ_IMU
+	help
+	  The text is the chip temperature, a few degrees above the air around the dongle. Averaging, step and
+	  offset: EPD_TEMP_* in config/epd_icons_config.h; the place: EPD_TEMP_X and EPD_TEMP_Y.
+
 config KORZ_EPD_CALC
 	bool "Calculator screen (korz-calc): the whole screen while calculator mode is on"
 	default y

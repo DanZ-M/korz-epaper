@@ -42,13 +42,33 @@ config/imu_config.h. Off: `CONFIG_KORZ_EPD_ORIENT=n`. The mounting of the panel 
 | `KORZ_EPD_SCREEN` | | The status screen above (needs `ZMK_DISPLAY_STATUS_SCREEN_CUSTOM`) |
 | `KORZ_EPD_SIDES` | y (dongle) | Two small keyboards at the bottom: keys = half connected, dashed contour with a cross = not. Which half is which is learned from the first key pressed on it |
 | `KORZ_EPD_SIDES_POLL_MS` | 500 | How often the connection is checked |
+| `KORZ_EPD_TEMP` | y | The chip temperature text under the output icon (needs korz-imu) |
 
-## Changing the pictures
+## Your own icons, places and the temperature text (`config/epd_icons_config.h`)
+
+Copy `epd_icons_config.h` from this folder to your config folder. Everything in it is optional; without the
+file the built-in icons and places are used. It holds:
+
+* **a switch**: `EPD_ICONS_CUSTOM 0` (all built-in) or `1` (the icons switched on below);
+* **the list of icons** (49 slots: battery, output, profile, sphere, arc, halves, caliper), each with
+  `EPD_ICON_<NAME>_CUSTOM`, `_W`, `_H`, `_INVERT` and `_DATA`, the bytes pasted from
+  [image2cpp](https://javl.github.io/image2cpp/) (settings are in the file: horizontal, 1 bit per pixel);
+* **the place of every picture**: the pixel of its upper left corner (`EPD_CAL_X`, `EPD_CAL_Y`, ...);
+* **the temperature text**: sample time, averaging, step and offset (`EPD_TEMP_*`).
+
+A wrong number of bytes stops the build with "the pasted bytes do not fit W x H". Check an icon first with
+`python3 tools/icon_preview.py config/epd_icons_config.h` (text) or `... --screen screen.png` (the whole screen).
+The temperature (`CONFIG_KORZ_EPD_TEMP`, needs korz-imu) is the chip temperature averaged over a minute and
+redrawn only when it moved by `EPD_TEMP_STEP_MC`, so sensor noise does not refresh the panel.
+
+## Changing the built-in pictures
 
 `python3 tools/gen_icons.py` rewrites `src/epd_icons.c/.h` (pictures are 1-bit LVGL 9 images). The layer
 sphere is drawn by `tools/sphere.py` (preview: `docs/layer-sphere.png`): row order, font, sizes and the
 dither at the rim are constants at its top. The layer order is the one of the keymap: 0 BASE, 1 NUMB,
-2 MOUSE, 3 FUNC.
+2 MOUSE, 3 FUNC. A new icon also needs a line in `tools/gen_icon_slots.py` (`python3 tools/gen_icon_slots.py`
+rewrites `src/epd_icon_slots.h` and `src/epd_icons_custom.c`). The font of the temperature text is
+`src/fonts/epd_font_temp.c` (lv_font_conv, GNU Unifont 16 px, characters ` +-.0123456789CF` and the degree sign).
 
 ## Fast driver (CONFIG_KORZ_EPD_FAST)
 
