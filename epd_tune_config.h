@@ -1,5 +1,6 @@
 /* ===========================================================================
- * epd_tune_config.h - limits and steps for tuning the fast e-paper driver from the keyboard.
+ * epd_tune_config.h - every value of the e-paper module: the fast driver and its live tuning, the clean-up
+ * policy and the check of the keyboard halves. (Icons and places: epd_icons_config.h; desk buddy: buddy_config.h.)
  * Copy it to your ZMK config folder (config/epd_tune_config.h, next to keyfx_config.h).
  * Without it the module uses the values written here.
  *
@@ -25,6 +26,13 @@
 #define EPD_TUNE_SWEEP_DEFAULT   8     /* whole-panel polish every this many updates (0 = off)   */
 #define EPD_TUNE_WHITEN_DEFAULT  0     /* whitener: white scans over the whole panel when quiet  */
 /* the SPI clock is the overlay's mipi-max-frequency */
+
+/* ---- clean-up policy (CONFIG_KORZ_EPD_REFRESH, the partial-update display without the fast driver) ---- */
+#define EPD_FULL_IDLE_S          20    /* clean up this many seconds after the last change        1..3600 */
+#define EPD_FULL_AFTER_CHANGES   12    /* ... or after this many changes in a row (0 = only when idle)  0..1000 */
+
+/* ---- the status screen (CONFIG_KORZ_EPD_SIDES) ---- */
+#define EPD_SIDES_POLL_MS        500   /* how often the connection of the halves is checked, ms  100..5000 */
 
 /* ---- live tuning from the keyboard ---- */
 #define EPD_TUNE_ENABLE          1     /* 0: &epdt is not built in, the driver always runs on the

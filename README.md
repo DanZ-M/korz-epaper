@@ -36,13 +36,25 @@ config/imu_config.h. Off: `CONFIG_KORZ_EPD_ORIENT=n`. The mounting of the panel 
 | Symbol | Default | |
 |---|---|---|
 | `KORZ_EPD_REFRESH` | y | Clean-up policy on/off (needs the SSD1681 node) |
-| `KORZ_EPD_FULL_IDLE_S` | 20 | Clean-up this many seconds after the last change |
-| `KORZ_EPD_FULL_AFTER_CHANGES` | 12 | ... or after this many changes in a row (0 = only when idle) |
 | `KORZ_EPD_CLEAN_LOCAL` | y | Clean only the changed area; n = whole panel flashes |
 | `KORZ_EPD_SCREEN` | | The status screen above (needs `ZMK_DISPLAY_STATUS_SCREEN_CUSTOM`) |
 | `KORZ_EPD_SIDES` | y (dongle) | Two small keyboards at the bottom: keys = half connected, dashed contour with a cross = not. Which half is which is learned from the first key pressed on it |
-| `KORZ_EPD_SIDES_POLL_MS` | 500 | How often the connection is checked |
 | `KORZ_EPD_TEMP` | y | The chip temperature text under the output icon (needs korz-imu) |
+
+## Values live in `config/epd_tune_config.h`, not in Kconfig
+
+The `.conf` files only switch the module's parts on or off (`CONFIG_KORZ_EPD_*`). Every number is in
+`config/epd_tune_config.h`; what it leaves out takes the default in `src/epd_defaults.h`, and a value out of
+range stops the build with a message:
+
+| Value | Default | Meaning |
+|---|---|---|
+| `EPD_FULL_IDLE_S` | 20 | Clean-up this many seconds after the last change (1..3600) |
+| `EPD_FULL_AFTER_CHANGES` | 12 | ... or after this many changes in a row (0 = only when idle, 0..1000) |
+| `EPD_SIDES_POLL_MS` | 500 | How often the connection of the halves is checked (100..5000) |
+
+(They were `CONFIG_KORZ_EPD_FULL_IDLE_S`, `CONFIG_KORZ_EPD_FULL_AFTER_CHANGES` and
+`CONFIG_KORZ_EPD_SIDES_POLL_MS` in the `.conf` files; remove those lines there.)
 
 ## Your own icons, places and the temperature text (`config/epd_icons_config.h`)
 

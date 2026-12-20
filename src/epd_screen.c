@@ -45,6 +45,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #endif
 
 #include "epd_icons.h"
+#include "epd_defaults.h" /* also reads config/epd_tune_config.h */
 #if IS_ENABLED(CONFIG_KORZ_EPD_TEMP)
 #include "epd_temp.h"
 #endif
@@ -372,7 +373,7 @@ static void sides_poll_fn(struct k_work *work)
 	}
 	sides_apply(mask);
 	k_work_reschedule_for_queue(zmk_display_work_q(), &sides_poll_work,
-				    K_MSEC(CONFIG_KORZ_EPD_SIDES_POLL_MS));
+				    K_MSEC(EPD_SIDES_POLL_MS));
 }
 #endif
 
@@ -872,7 +873,7 @@ lv_obj_t *zmk_display_status_screen(void)
 #if IS_ENABLED(CONFIG_KORZ_EPD_SIDES)
 	sides_apply(sides_connected());
 	k_work_reschedule_for_queue(zmk_display_work_q(), &sides_poll_work,
-				    K_MSEC(CONFIG_KORZ_EPD_SIDES_POLL_MS));
+				    K_MSEC(EPD_SIDES_POLL_MS));
 #else
 	lv_image_set_src(half_l_obj, &EPD_ICON_HALF_L_OFF_IMG);
 	lv_image_set_src(half_r_obj, &EPD_ICON_HALF_R_OFF_IMG);

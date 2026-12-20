@@ -15,16 +15,6 @@ config KORZ_EPD_REFRESH
 	depends on ZMK_DISPLAY && DT_HAS_SOLOMON_SSD1681_ENABLED && !KORZ_EPD_FAST
 
 
-config KORZ_EPD_FULL_IDLE_S
-	int "(KORZ_EPD_REFRESH) full refresh after this many seconds without changes"
-	default 20
-	range 1 3600
-
-config KORZ_EPD_FULL_AFTER_CHANGES
-	int "(KORZ_EPD_REFRESH) full refresh after this many changes in a row (0 = only when idle)"
-	default 12
-	range 0 1000
-
 if KORZ_EPD_REFRESH
 
 config KORZ_EPD_CLEAN_LOCAL
@@ -54,12 +44,6 @@ config KORZ_EPD_SIDES
 	help
 	  Two small keyboards: drawn with their keys when the half is connected, as a dotted
 	  outline when it is not. Which half is which is learned from the first key pressed on it.
-
-config KORZ_EPD_SIDES_POLL_MS
-	int "How often to check the connection of the halves (ms)"
-	default 500
-	range 100 5000
-	depends on KORZ_EPD_SIDES
 
 config KORZ_EPD_BUDDY
 	bool "Desk buddy: eyes on the screen after a quiet time (all values in config/buddy_config.h)"

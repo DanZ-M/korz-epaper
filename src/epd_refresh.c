@@ -28,6 +28,7 @@
 #include <zmk/events/battery_state_changed.h>
 
 #include "epd_refresh.h"
+#include "epd_defaults.h" /* also reads config/epd_tune_config.h */
 
 static const struct device *const epd = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
 
@@ -131,10 +132,10 @@ static void clean(struct k_work *work)
 void epd_refresh_note(void)
 {
 	int n = atomic_inc(&changes) + 1;
-	k_timeout_t when = K_SECONDS(CONFIG_KORZ_EPD_FULL_IDLE_S);
+	k_timeout_t when = K_SECONDS(EPD_FULL_IDLE_S);
 
-#if CONFIG_KORZ_EPD_FULL_AFTER_CHANGES > 0
-	if (n >= CONFIG_KORZ_EPD_FULL_AFTER_CHANGES) {
+#if EPD_FULL_AFTER_CHANGES > 0
+	if (n >= EPD_FULL_AFTER_CHANGES) {
 		when = K_SECONDS(3); /* let the last change settle, then clean up */
 	}
 #endif
