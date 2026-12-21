@@ -796,7 +796,7 @@ static void cal_update(struct cal_state st)
 #if EPD_ICON_CAL_BLINK_MS > 0
 	cal_last = st;
 	if (st.enabled && st.state == KORZ_CALIPER_HUNTING) {
-		if (!k_work_delayable_is_pending(&cal_blink_work)) {
+		if (k_work_delayable_busy_get(&cal_blink_work) == 0) {
 			k_work_reschedule_for_queue(zmk_display_work_q(), &cal_blink_work,
 						    K_MSEC(EPD_ICON_CAL_BLINK_MS));
 		}
@@ -841,7 +841,12 @@ static void cal_blink_fn(struct k_work *work)
 {
 	ARG_UNUSED(work);
 	cal_blink_off = !cal_blink_off;
-	cal_update(cal_last); /* schedules the next blink while the hunt lasts */
+	cal_update(cal_last);
+	/* cal_update() cannot schedule from inside this handler (a running work counts as busy) */
+	if (cal_last.enabled && cal_last.state == KORZ_CALIPER_HUNTING) {
+		k_work_reschedule_for_queue(zmk_display_work_q(), &cal_blink_work,
+					    K_MSEC(EPD_ICON_CAL_BLINK_MS));
+	}
 }
 #endif
 
