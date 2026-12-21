@@ -780,14 +780,40 @@ struct cal_state {
 	bool to_calc;
 };
 
+#if EPD_ICON_CAL_BLINK_MS > 0
+/* While the caliper is hunted (korz-conn) the search icon blinks: every EPD_ICON_CAL_BLINK_MS it is
+ * hidden or shown again. Each blink is a panel update. */
+static struct cal_state cal_last;
+static bool cal_blink_off; /* blink phase: icon hidden */
+static void cal_blink_fn(struct k_work *work);
+static K_WORK_DELAYABLE_DEFINE(cal_blink_work, cal_blink_fn);
+#endif
+
 static void cal_update(struct cal_state st)
 {
 	const lv_image_dsc_t *img = NULL;
 
-	if (st.enabled) {
+#if EPD_ICON_CAL_BLINK_MS > 0
+	cal_last = st;
+	if (st.enabled && st.state == KORZ_CALIPER_HUNTING) {
+		if (!k_work_delayable_is_pending(&cal_blink_work)) {
+			k_work_reschedule_for_queue(zmk_display_work_q(), &cal_blink_work,
+						    K_MSEC(EPD_ICON_CAL_BLINK_MS));
+		}
+	} else {
+		k_work_cancel_delayable(&cal_blink_work);
+		cal_blink_off = false;
+	}
+#endif
+	if (st.enabled && st.state != KORZ_CALIPER_RESTING) { /* resting: no icon */
 		img = st.state != KORZ_CALIPER_READY ? &EPD_ICON_CAL_SEARCH_IMG
 		      : st.to_calc                    ? &EPD_ICON_CAL_CALC_IMG
 						      : &EPD_ICON_CAL_READY_IMG;
+#if EPD_ICON_CAL_BLINK_MS > 0
+		if (st.state == KORZ_CALIPER_HUNTING && cal_blink_off) {
+			img = NULL;
+		}
+#endif
 	}
 	if (img == NULL) {
 		if (!lv_obj_has_flag(cal_obj, LV_OBJ_FLAG_HIDDEN)) {
@@ -809,6 +835,15 @@ static void cal_update(struct cal_state st)
 		epd_refresh_note();
 	}
 }
+
+#if EPD_ICON_CAL_BLINK_MS > 0
+static void cal_blink_fn(struct k_work *work)
+{
+	ARG_UNUSED(work);
+	cal_blink_off = !cal_blink_off;
+	cal_update(cal_last); /* schedules the next blink while the hunt lasts */
+}
+#endif
 
 static struct cal_state cal_get_state(const zmk_event_t *eh)
 {

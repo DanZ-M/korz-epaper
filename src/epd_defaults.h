@@ -97,6 +97,12 @@
 #endif
 
 /* how often the status screen checks which keyboard halves are connected, ms (CONFIG_KORZ_EPD_SIDES) */
+#ifndef EPD_ICON_CAL_BLINK_MS
+#define EPD_ICON_CAL_BLINK_MS 0
+#endif
+#if EPD_ICON_CAL_BLINK_MS != 0 && (EPD_ICON_CAL_BLINK_MS < 500 || EPD_ICON_CAL_BLINK_MS > 10000)
+#error "epd_tune_config.h: EPD_ICON_CAL_BLINK_MS must be 0 (no blink) or 500..10000"
+#endif
 #ifndef EPD_SIDES_POLL_MS
 #define EPD_SIDES_POLL_MS 500
 #endif

@@ -51,6 +51,7 @@ range stops the build with a message:
 |---|---|---|
 | `EPD_FULL_IDLE_S` | 20 | Clean-up this many seconds after the last change (1..3600) |
 | `EPD_FULL_AFTER_CHANGES` | 12 | ... or after this many changes in a row (0 = only when idle, 0..1000) |
+| `EPD_ICON_CAL_BLINK_MS` | 0 | The caliper search icon blinks this often while the caliper is hunted (korz-conn); 0 = steady, else 500..10000. Each blink is a panel update |
 | `EPD_SIDES_POLL_MS` | 500 | How often the connection of the halves is checked (100..5000) |
 
 (They were `CONFIG_KORZ_EPD_FULL_IDLE_S`, `CONFIG_KORZ_EPD_FULL_AFTER_CHANGES` and

@@ -32,6 +32,7 @@
 #define EPD_FULL_AFTER_CHANGES   12    /* ... or after this many changes in a row (0 = only when idle)  0..1000 */
 
 /* ---- the status screen (CONFIG_KORZ_EPD_SIDES) ---- */
+#define EPD_ICON_CAL_BLINK_MS    1500  /* the caliper search icon blinks this often while the caliper is hunted, ms; 0 = steady   0, 500..10000 */
 #define EPD_SIDES_POLL_MS        500   /* how often the connection of the halves is checked, ms  100..5000 */
 
 /* ---- live tuning from the keyboard ---- */
