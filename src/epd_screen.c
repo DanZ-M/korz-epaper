@@ -40,6 +40,10 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <korz/calc.h>
 #endif
 
+#if IS_ENABLED(CONFIG_KORZ_EPD_CONN)
+#include <korz/conn.h>
+#endif
+
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALIPER)
 #include <korz/caliper.h>
 #endif
@@ -68,8 +72,10 @@ static lv_obj_t *half_r_obj;
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALIPER)
 static lv_obj_t *cal_obj;
 #endif
-#if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
+#if IS_ENABLED(CONFIG_KORZ_EPD_CALC) || IS_ENABLED(CONFIG_KORZ_EPD_CONN)
 LV_FONT_DECLARE(epd_font_calc);     /* 8 x 16 pixel font (GNU Unifont), ASCII only */
+#endif
+#if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 LV_FONT_DECLARE(epd_font_calc_big);  /* bold, 14 x 24: the line being edited, converter numbers */
 LV_FONT_DECLARE(epd_font_calc_list); /* the same 23 px, regular weight: the drop-down list */
 LV_FONT_DECLARE(epd_font_calc_mid);  /* 12 x 21: results and the converter group */
@@ -377,6 +383,64 @@ static void sides_poll_fn(struct k_work *work)
 }
 #endif
 
+#if IS_ENABLED(CONFIG_KORZ_EPD_CALC) || IS_ENABLED(CONFIG_KORZ_EPD_CONN)
+/* ---- helpers of the full-screen windows (calculator, connections) ---- */
+
+static void set_hidden(lv_obj_t *obj, bool hidden)
+{
+	if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) != hidden) {
+		if (hidden) {
+			lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+		} else {
+			lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
+		}
+	}
+}
+
+/* only a text that really changes redraws (and refreshes the panel) */
+static bool set_text(lv_obj_t *label, const char *text)
+{
+	if (strcmp(lv_label_get_text(label), text) == 0) {
+		return false;
+	}
+	epd_refresh_touch(label);
+	lv_label_set_text(label, text);
+	epd_refresh_touch(label);
+	return true;
+}
+
+static lv_obj_t *calc_box(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h, bool black)
+{
+	lv_obj_t *o = lv_obj_create(parent);
+
+	lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+	lv_obj_set_pos(o, x, y);
+	lv_obj_set_size(o, w, h);
+	lv_obj_set_style_bg_color(o, black ? lv_color_black() : lv_color_white(), LV_PART_MAIN);
+	lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
+	lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
+	lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
+	lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
+	return o;
+}
+
+static lv_obj_t *calc_label(lv_obj_t *parent, const lv_font_t *font, lv_text_align_t align,
+			    int32_t x, int32_t y, int32_t w, bool white)
+{
+	lv_obj_t *l = lv_label_create(parent);
+
+	lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_CLIP);
+	lv_label_set_text(l, "");
+	lv_obj_set_style_text_font(l, font, LV_PART_MAIN);
+	lv_obj_set_style_text_color(l, white ? lv_color_white() : lv_color_black(), LV_PART_MAIN);
+	lv_obj_set_style_text_align(l, align, LV_PART_MAIN);
+	lv_obj_set_width(l, w);
+	lv_obj_set_pos(l, x, y);
+	return l;
+}
+
+#endif
+
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 /* ---- calculator: the whole screen while calculator mode is on, like a Casio Run-Mat screen:
  * a status bar, the last calculations (expression left in 16 px, result right in 20 px) with a
@@ -417,29 +481,6 @@ static struct {
 	lv_obj_t *label;
 	bool bold;
 } list_row[LIST_ROWS];
-
-static void set_hidden(lv_obj_t *obj, bool hidden)
-{
-	if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) != hidden) {
-		if (hidden) {
-			lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
-		} else {
-			lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
-		}
-	}
-}
-
-/* only a text that really changes redraws (and refreshes the panel) */
-static bool set_text(lv_obj_t *label, const char *text)
-{
-	if (strcmp(lv_label_get_text(label), text) == 0) {
-		return false;
-	}
-	epd_refresh_touch(label);
-	lv_label_set_text(label, text);
-	epd_refresh_touch(label);
-	return true;
-}
 
 /* a text longer than the screen ends with a ~ */
 static void fit(char *s)
@@ -667,36 +708,6 @@ static struct korz_calc_view calc_get_state(const zmk_event_t *eh)
 ZMK_DISPLAY_WIDGET_LISTENER(epd_widget_calc, struct korz_calc_view, calc_update, calc_get_state)
 ZMK_SUBSCRIPTION(epd_widget_calc, korz_calc_changed);
 
-static lv_obj_t *calc_box(lv_obj_t *parent, int32_t x, int32_t y, int32_t w, int32_t h, bool black)
-{
-	lv_obj_t *o = lv_obj_create(parent);
-
-	lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-	lv_obj_set_pos(o, x, y);
-	lv_obj_set_size(o, w, h);
-	lv_obj_set_style_bg_color(o, black ? lv_color_black() : lv_color_white(), LV_PART_MAIN);
-	lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
-	lv_obj_set_style_border_width(o, 0, LV_PART_MAIN);
-	lv_obj_set_style_radius(o, 0, LV_PART_MAIN);
-	lv_obj_set_style_pad_all(o, 0, LV_PART_MAIN);
-	return o;
-}
-
-static lv_obj_t *calc_label(lv_obj_t *parent, const lv_font_t *font, lv_text_align_t align,
-			    int32_t x, int32_t y, int32_t w, bool white)
-{
-	lv_obj_t *l = lv_label_create(parent);
-
-	lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_CLIP);
-	lv_label_set_text(l, "");
-	lv_obj_set_style_text_font(l, font, LV_PART_MAIN);
-	lv_obj_set_style_text_color(l, white ? lv_color_white() : lv_color_black(), LV_PART_MAIN);
-	lv_obj_set_style_text_align(l, align, LV_PART_MAIN);
-	lv_obj_set_width(l, w);
-	lv_obj_set_pos(l, x, y);
-	return l;
-}
-
 /* a bordered field of the converter window; its label is centred or right aligned */
 static void conv_make(int i, int32_t y, int32_t h, const lv_font_t *font, lv_text_align_t align)
 {
@@ -765,6 +776,106 @@ static void calc_create(lv_obj_t *screen)
 	}
 	lv_obj_add_flag(list_obj, LV_OBJ_FLAG_HIDDEN);
 	lv_obj_add_flag(conv_obj, LV_OBJ_FLAG_HIDDEN);
+}
+#endif
+
+#if IS_ENABLED(CONFIG_KORZ_EPD_CONN)
+/* ---- connections (korz-conn): the whole screen while it is on. A black title bar, up to 8 rows (the
+ * hosts, the devices, or the menu) of 16 px with the cursor row inverted, a line for the name being
+ * typed or a question or a message, and two lines of hints. Everything shown is decided by korz-conn
+ * (struct korz_conn_view); this only draws it. ---- */
+
+#define CONN_BAR_H 16
+#define CONN_ROW_Y 18
+#define CONN_ROW_H 16
+#define CONN_LINE_Y (CONN_ROW_Y + KORZ_CONN_ROWS * CONN_ROW_H + 2) /* 148 */
+#define CONN_HINT_Y 166
+
+static lv_obj_t *conn_obj, *conn_title, *conn_line, *conn_hint[2];
+static struct {
+	lv_obj_t *box, *name, *state;
+	bool sel;
+} conn_row[KORZ_CONN_ROWS];
+
+static void conn_update(struct korz_conn_view v)
+{
+	bool was = !lv_obj_has_flag(conn_obj, LV_OBJ_FLAG_HIDDEN);
+	bool changed = v.open != was;
+
+	if (v.open) {
+		changed |= set_text(conn_title, v.title);
+		for (int i = 0; i < KORZ_CONN_ROWS; i++) {
+			bool have = i < v.rows_n;
+			bool sel = have && i == v.sel;
+			bool row_changed = set_text(conn_row[i].name, have ? v.rows[i].name : "");
+
+			row_changed |= set_text(conn_row[i].state, have ? v.rows[i].state : "");
+			if (sel != conn_row[i].sel) {
+				conn_row[i].sel = sel;
+				lv_color_t bg = sel ? lv_color_black() : lv_color_white();
+				lv_color_t fg = sel ? lv_color_white() : lv_color_black();
+
+				lv_obj_set_style_bg_color(conn_row[i].box, bg, LV_PART_MAIN);
+				lv_obj_set_style_text_color(conn_row[i].name, fg, LV_PART_MAIN);
+				lv_obj_set_style_text_color(conn_row[i].state, fg, LV_PART_MAIN);
+				row_changed = true;
+			}
+			if (row_changed) {
+				epd_refresh_touch(conn_row[i].box);
+				changed = true;
+			}
+		}
+		changed |= set_text(conn_line, v.line);
+		changed |= set_text(conn_hint[0], v.hint[0]);
+		changed |= set_text(conn_hint[1], v.hint[1]);
+	}
+	if (!changed) {
+		return;
+	}
+	if (v.open != was) {
+		epd_refresh_touch(conn_obj); /* the whole screen changes */
+		set_hidden(conn_obj, !v.open);
+		set_hidden(layer_obj, v.open);
+		set_hidden(arc_obj, v.open);
+		epd_refresh_touch(conn_obj);
+	}
+	epd_refresh_note();
+}
+
+static struct korz_conn_view conn_get_state(const zmk_event_t *eh)
+{
+	struct korz_conn_view v;
+
+	korz_conn_get_view(&v);
+	return v;
+}
+
+ZMK_DISPLAY_WIDGET_LISTENER(epd_widget_conn, struct korz_conn_view, conn_update, conn_get_state)
+ZMK_SUBSCRIPTION(epd_widget_conn, korz_conn_changed);
+
+static void conn_create(lv_obj_t *screen)
+{
+	conn_obj = calc_box(screen, EPD_CALC_X, EPD_CALC_Y, EPD_CALC_W, EPD_CALC_H, false);
+
+	lv_obj_t *bar = calc_box(conn_obj, 0, 0, EPD_CALC_W, CONN_BAR_H, true);
+
+	conn_title = calc_label(bar, &epd_font_calc, LV_TEXT_ALIGN_LEFT, 0, 0, EPD_CALC_W, true);
+	for (int i = 0; i < KORZ_CONN_ROWS; i++) {
+		conn_row[i].box = calc_box(conn_obj, 0, CONN_ROW_Y + i * CONN_ROW_H, EPD_CALC_W,
+					   CONN_ROW_H, false);
+		conn_row[i].name = calc_label(conn_row[i].box, &epd_font_calc, LV_TEXT_ALIGN_LEFT, 0, 0,
+					      EPD_CALC_W, false);
+		conn_row[i].state = calc_label(conn_row[i].box, &epd_font_calc, LV_TEXT_ALIGN_RIGHT, 0,
+					       0, EPD_CALC_W, false);
+	}
+	calc_box(conn_obj, 0, CONN_LINE_Y - 2, EPD_CALC_W, 2, true); /* a rule above the line */
+	conn_line = calc_label(conn_obj, &epd_font_calc, LV_TEXT_ALIGN_LEFT, 0, CONN_LINE_Y,
+			       EPD_CALC_W, false);
+	for (int i = 0; i < 2; i++) {
+		conn_hint[i] = calc_label(conn_obj, &epd_font_calc, LV_TEXT_ALIGN_LEFT, 0,
+					  CONN_HINT_Y + i * 17, EPD_CALC_W, false);
+	}
+	lv_obj_add_flag(conn_obj, LV_OBJ_FLAG_HIDDEN);
 }
 #endif
 
@@ -898,6 +1009,9 @@ lv_obj_t *zmk_display_status_screen(void)
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 	calc_create(screen); /* drawn over the sphere when shown */
 #endif
+#if IS_ENABLED(CONFIG_KORZ_EPD_CONN)
+	conn_create(screen); /* over the calculator too */
+#endif
 #if IS_ENABLED(CONFIG_KORZ_EPD_BUDDY)
 	epd_buddy_create(screen); /* last: the eyes are drawn over everything */
 #endif
@@ -935,6 +1049,9 @@ lv_obj_t *zmk_display_status_screen(void)
 #endif
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALIPER)
 	epd_widget_cal_init();
+#endif
+#if IS_ENABLED(CONFIG_KORZ_EPD_CONN)
+	epd_widget_conn_init();
 #endif
 	return screen;
 }

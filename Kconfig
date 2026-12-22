@@ -88,4 +88,14 @@ config KORZ_EPD_CALIPER
 	  looking for the device. A solid one: readings arrive and go to the computer. With a funnel
 	  on top: they go into the calculator (korz-calc on, CALC_PASS off).
 
+config KORZ_EPD_CONN
+	bool "Connections screen (korz-conn): hosts and devices, the whole screen while it is on"
+	default y
+	depends on KORZ_CONN
+	help
+	  The screen of &conn CONN_TOGGLE: a menu with HOSTS (Bluetooth profiles), DEVICES (device
+	  slots of korz-caliper) and a clear-all for each. What it shows is decided by korz-conn; this
+	  draws it. Uses the 8 x 16 font of the calculator screen (about 3 KB when the calculator screen
+	  is off).
+
 endif # KORZ_EPD_SCREEN

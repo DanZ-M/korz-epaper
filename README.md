@@ -174,6 +174,12 @@ A small caliper between the two halves. Nothing while the bridge is off (`&cal C
 while it searches for the device; solid when readings arrive; solid with a funnel (`\ /`) on top
 when they go into the calculator instead of the computer.
 
+### Connections screen (`CONFIG_KORZ_EPD_CONN`, with korz-conn)
+
+`&conn CONN_TOGGLE` (korz-conn) turns the whole screen into the connections screen: a title bar, up to 8 rows
+(menu, hosts or devices) with the cursor row inverted, a line for the name being typed or a question, and two lines of
+hints. korz-conn decides what is shown; this only draws it. The eyes are blocked while it is on.
+
 ### Calculator screen (`CONFIG_KORZ_EPD_CALC`, with korz-calc)
 
 While calculator mode is on, the whole screen becomes a Casio-style calculator:

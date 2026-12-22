@@ -21,6 +21,9 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 #include <korz/calc.h>
 #endif
+#if IS_ENABLED(CONFIG_KORZ_EPD_CONN)
+#include <korz/conn.h>
+#endif
 #if IS_ENABLED(CONFIG_KORZ_IMU)
 #include <korz/imu.h> /* the dongle moved: wake the eyes (the display flip follows in a later build) */
 #endif
@@ -198,12 +201,19 @@ static int buddy_listener(const zmk_event_t *eh)
 		}
 	}
 #endif
-#if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
+#if IS_ENABLED(CONFIG_KORZ_EPD_CALC) || IS_ENABLED(CONFIG_KORZ_EPD_CONN)
 	else {
+		bool block = false; /* a full-screen window is on: calculator, connections */
+#if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 		struct korz_calc_view v;
 
 		korz_calc_get_view(&v);
-		buddy_block(&bud, now, v.active);
+		block |= v.active;
+#endif
+#if IS_ENABLED(CONFIG_KORZ_EPD_CONN)
+		block |= korz_conn_is_open();
+#endif
+		buddy_block(&bud, now, block);
 	}
 #endif
 	k_mutex_unlock(&bud_lock);
@@ -217,6 +227,9 @@ ZMK_SUBSCRIPTION(epd_buddy, zmk_keycode_state_changed);
 ZMK_SUBSCRIPTION(epd_buddy, zmk_layer_state_changed);
 #if IS_ENABLED(CONFIG_KORZ_EPD_CALC)
 ZMK_SUBSCRIPTION(epd_buddy, korz_calc_changed);
+#endif
+#if IS_ENABLED(CONFIG_KORZ_EPD_CONN)
+ZMK_SUBSCRIPTION(epd_buddy, korz_conn_changed);
 #endif
 #if IS_ENABLED(CONFIG_KORZ_IMU)
 ZMK_SUBSCRIPTION(epd_buddy, korz_imu_changed);
